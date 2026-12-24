@@ -22,7 +22,7 @@ const Saude = lazy(() => import("@/pages/Saude"));
 const Ajustes = lazy(() => import("@/pages/Ajustes"));
 
 function Splash() {
-  return <div className="flex min-h-dvh items-center justify-center" role="status" aria-label="Carregando"><img src="/brand/fyt-emblema.webp" alt="" className="h-28 w-auto animate-pulse" /></div>;
+  return <div className="flex min-h-dvh items-center justify-center" role="status" aria-label="Carregando"><img src="/brand/fyt-emblema.webp" alt="" className="brand-logo h-28 w-auto animate-pulse" /></div>;
 }
 
 function Private() {

@@ -1,9 +1,11 @@
+import { useIsDark } from "@/lib/theme";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 
 const Toaster = ({ ...props }: ToasterProps) => {
+  const dark = useIsDark();
   return (
     <Sonner
-      theme="dark"
+      theme={dark ? "dark" : "light"}
       className="toaster group"
       style={
         {
