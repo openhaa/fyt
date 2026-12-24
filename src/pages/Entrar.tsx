@@ -20,13 +20,13 @@ function explain(error: AuthError) {
 export function BrandScreen({ title, text, children }: { title: string; text: string; children: React.ReactNode }) {
   return <main className="flex min-h-dvh items-center justify-center p-5">
     <div className="w-full max-w-md">
-      <img src="/brand/fyt-vertical.webp" alt="fyt" width={842} height={900} className="mx-auto h-52 w-auto" />
+      <img src="/brand/fyt-vertical.webp" alt="fyt" width={842} height={900} className="brand-logo mx-auto h-52 w-auto" />
       <section className="mt-6 rounded-3xl border bg-card p-6 shadow-soft sm:p-8">
         <h1 className="text-2xl font-extrabold tracking-tight">{title}</h1>
         <p className="mb-6 mt-2 text-sm leading-relaxed text-muted-foreground">{text}</p>
         {children}
       </section>
-      <p className="mt-6 text-center text-sm font-semibold text-brand-yellow">fyt.ynfra.pro</p>
+      <p className="mt-6 text-center text-sm font-semibold text-emphasis">fyt.ynfra.pro</p>
     </div>
   </main>;
 }

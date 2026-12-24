@@ -11,9 +11,9 @@ export type Edit = (editing: Editing) => void;
 
 /** A cor nunca vem sozinha: o ícone e o texto dizem a mesma coisa. */
 const looks: Record<Status, { label: string; icon: typeof Check; className: string }> = {
-  normal: { label: "Na faixa", icon: Check, className: "border-emerald-400/40 bg-emerald-400/10 text-emerald-300" },
-  low: { label: "Abaixo", icon: ArrowDown, className: "border-sky-400/40 bg-sky-400/10 text-sky-300" },
-  high: { label: "Acima", icon: ArrowUp, className: "border-rose-400/40 bg-rose-400/10 text-rose-300" },
+  normal: { label: "Na faixa", icon: Check, className: "border-emerald-400/40 bg-emerald-400/10 text-emerald-700 dark:text-emerald-300" },
+  low: { label: "Abaixo", icon: ArrowDown, className: "border-sky-400/40 bg-sky-400/10 text-sky-700 dark:text-sky-300" },
+  high: { label: "Acima", icon: ArrowUp, className: "border-rose-400/40 bg-rose-400/10 text-rose-800 dark:text-rose-300" },
   unknown: { label: "Sem faixa", icon: Minus, className: "text-muted-foreground" },
 };
 export function StatusBadge({ status }: { status: Status }) {

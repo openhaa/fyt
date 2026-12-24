@@ -1,3 +1,4 @@
+import ThemePicker from "@/components/ThemePicker";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -47,12 +48,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return <div className="min-h-dvh">
     <aside className="print:hidden fixed inset-y-0 left-0 z-40 hidden w-64 flex-col overflow-y-auto border-r bg-sidebar lg:flex">
-      <Link href="/" className="block px-5 py-6"><img src="/brand/fyt-horizontal.webp" alt="fyt" width={1000} height={573} className="h-auto w-44" /></Link>
+      <Link href="/" className="block px-5 py-6"><img src="/brand/fyt-horizontal.webp" alt="fyt" width={1000} height={573} className="brand-logo h-auto w-44" /></Link>
       <div className="space-y-2 px-4 pb-5"><p className="eyebrow">Perfil ativo</p><ProfileSelect /></div>
       <nav aria-label="Principal" className="flex-1 space-y-1 px-3">
         {navigation.map(item => <Link key={item.path} href={item.path} aria-current={location === item.path ? "page" : undefined} className={`nav-item ${location === item.path ? "nav-item-active" : ""}`}><item.icon className="h-[18px] w-[18px]" /><span>{item.label}</span></Link>)}
       </nav>
       <div className="space-y-2 p-4">
+        <ThemePicker name="tema-menu" />
         <Button variant="outline" className="w-full justify-start" onClick={openCreate}><Plus className="h-4 w-4" /> Novo perfil</Button>
         <Button variant="ghost" className="w-full justify-start" onClick={() => void signOut()}><LogOut className="h-4 w-4" /> Sair</Button>
       </div>
@@ -60,21 +62,22 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
     <div className="lg:pl-64 print:p-0">
       <header className="print:hidden app-header sticky top-0 z-30 flex items-center gap-3 border-b bg-background/85 px-4 backdrop-blur-xl lg:px-8">
-        <Link href="/" className="lg:hidden"><img src="/brand/fyt-emblema.webp" alt="fyt" className="h-10 w-auto" /></Link>
+        <Link href="/" className="lg:hidden"><img src="/brand/fyt-emblema.webp" alt="fyt" className="brand-logo h-10 w-auto" /></Link>
         <div className="min-w-0"><p className="truncate text-xs font-semibold text-muted-foreground">Olá, {activeProfile?.name}</p><h1 className="text-lg font-bold leading-tight">{navigation.find(item => item.path === location)?.label ?? "fyt"}</h1></div>
       </header>
       <main className="p-4 pb-28 lg:p-8 print:p-0">{children}</main>
     </div>
 
     <nav aria-label="Principal" className="print:hidden mobile-nav fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-background/95 px-1 backdrop-blur-xl lg:hidden">
-      {navigation.slice(0, 4).map(item => <Link key={item.path} href={item.path} aria-current={location === item.path ? "page" : undefined} className={`mobile-nav-item ${location === item.path ? "text-brand-yellow" : "text-muted-foreground"}`}><item.icon className="h-5 w-5" /><span>{item.label}</span></Link>)}
-      <button type="button" aria-haspopup="dialog" onClick={() => setMenu(true)} className={`mobile-nav-item ${inMenu ? "text-brand-yellow" : "text-muted-foreground"}`}><Menu className="h-5 w-5" /><span>Mais</span></button>
+      {navigation.slice(0, 4).map(item => <Link key={item.path} href={item.path} aria-current={location === item.path ? "page" : undefined} className={`mobile-nav-item ${location === item.path ? "text-emphasis" : "text-muted-foreground"}`}><item.icon className="h-5 w-5" /><span>{item.label}</span></Link>)}
+      <button type="button" aria-haspopup="dialog" onClick={() => setMenu(true)} className={`mobile-nav-item ${inMenu ? "text-emphasis" : "text-muted-foreground"}`}><Menu className="h-5 w-5" /><span>Mais</span></button>
     </nav>
 
     <Dialog open={menu} onOpenChange={setMenu}><DialogContent>
       <DialogHeader><DialogTitle>Mais</DialogTitle><DialogDescription className="sr-only">Outras telas, perfis e saída da conta</DialogDescription></DialogHeader>
-      <div className="grid grid-cols-2 gap-2">{navigation.slice(4).map(item => <Link key={item.path} href={item.path} onClick={() => setMenu(false)} className={`flex items-center gap-3 rounded-xl border p-4 text-sm font-semibold ${location === item.path ? "border-brand-yellow" : ""}`}><item.icon className="h-5 w-5 text-brand-yellow" />{item.label}</Link>)}</div>
+      <div className="grid grid-cols-2 gap-2">{navigation.slice(4).map(item => <Link key={item.path} href={item.path} onClick={() => setMenu(false)} className={`flex items-center gap-3 rounded-xl border p-4 text-sm font-semibold ${location === item.path ? "border-emphasis" : ""}`}><item.icon className="h-5 w-5 text-highlight" />{item.label}</Link>)}</div>
       <div className="space-y-2"><Label>Perfil ativo</Label><ProfileSelect /></div>
+      <div className="space-y-2"><p className="text-sm font-medium">Aparência</p><ThemePicker name="tema-mais" /></div>
       <div className="grid grid-cols-2 gap-2"><Button variant="outline" onClick={openCreate}><Plus className="h-4 w-4" /> Novo perfil</Button><Button variant="outline" onClick={() => void signOut()}><LogOut className="h-4 w-4" /> Sair</Button></div>
     </DialogContent></Dialog>
 
