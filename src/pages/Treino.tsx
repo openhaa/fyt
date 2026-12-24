@@ -1,4 +1,5 @@
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import RecordedWorkouts from "@/components/RecordedWorkouts";
 import WorkoutExecution from "@/components/WorkoutExecution";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -143,6 +144,7 @@ export default function Treino() {
           </>}
         </div>
       </div>
+      <RecordedWorkouts />
     </div>
   );
 }

@@ -33,11 +33,35 @@ select pg_temp.ok('troca mantém a posição e pula o original', (select e."posi
 select pg_temp.fails('troca repetida', format('select public.replace_exercise(%s, %s, ''pain'', null, ''{}'', ''[]'')', :wa, :ea));
 select pg_temp.fails('treino sem exercícios', format('select public.create_workout(''{"profile_id":%s,"title":"t","location":"home"}'', ''[]'')', :pa));
 
+-- Cópia diária do Apple Saúde: só a rotina executa, e repetir não duplica.
+select pg_temp.fails('usuário não executa a cópia', format('select public.sync_apple_health(%s, ''[]'', ''[]'')', :pa));
+select pg_temp.fails('usuário não executa a cópia de treinos', format('select public.sync_apple_workouts(%s, ''[]'')', :pa));
+reset role;
+\set dias '[{"date":"2026-01-10","steps":100.6,"distance_m":1500,"hrv_ms":25.5,"weight_kg":80.04,"body_fat_fraction":0.25,"lean_mass_kg":60.03},{"date":"2026-01-11","steps":50}]'
+\set sono '[{"date":"2026-01-10","start_at":"2026-01-10T01:00:00-03:00","end_at":"2026-01-10T04:00:00-03:00","stages":{"core":7200,"awake":600},"vitals":{"heart_rate_bpm":{"min":60,"avg":65.4}}},{"date":"2026-01-10","start_at":"2026-01-10T14:00:00-03:00","end_at":"2026-01-10T15:00:00-03:00","stages":{"asleep":3600}}]'
+select public.sync_apple_health(:pa, :'dias', :'sono') as s1 \gset
+select public.sync_apple_health(:pa, :'dias', jsonb_set(:'sono', '{0,start_at}', '"2026-01-10T00:50:00-03:00"')) as s2 \gset
+select pg_temp.ok('cópia repetida dá o mesmo resultado', :'s1'::jsonb = '{"days":2,"sleep":2,"body":1}' and :'s1'::jsonb = :'s2'::jsonb);
+select public.sync_apple_health(:pa, '[{"date":"2026-01-10","steps":120}]', '[]');
+set role authenticated;
+select pg_temp.ok('cópia converte e não duplica', (select count(*) = 2 from public.activity_logs)
+  and (select steps = 120 and distance_km = 1.5 and hrv_ms = 25.5 and sleep_hours = 3 and to_timestamp(recorded_at / 1000) = '2026-01-10T12:00:00-03:00' from public.activity_logs order by recorded_at limit 1)
+  and (select count(*) = 2 from public.sleep_sessions)
+  and (select weight_kg = 80.04 and body_fat_pct = 25 and fat_mass_kg = 20 and lean_mass_kg = 60 from public.body_measurements where source = 'apple_health'));
+reset role;
+\set treinos '[{"start_at":"2026-01-10T19:00:00-03:00","activity":"walking","duration_s":1800.4,"energy_kcal":100.5,"distance_m":2000,"avg_hr":99.6,"max_hr":120,"title":null,"source":"App"}]'
+select public.sync_apple_workouts(:pa, :'treinos'); select public.sync_apple_workouts(:pa, :'treinos');
+select pg_temp.ok('treino copiado uma vez, já convertido', (select count(*) = 1 and bool_and(duration_seconds = 1800 and distance_km = 2 and average_heart_rate = 100) from public.recorded_workouts));
+insert into public.body_measurements (user_id, profile_id, recorded_at, weight_kg) values ('00000000-0000-0000-0000-00000000000a', :pa, extract(epoch from timestamptz '2026-01-12T22:30:00-03:00') * 1000, 79);
+select pg_temp.ok('peso digitado no mesmo dia tem prioridade', public.sync_apple_health(:pa, '[{"date":"2026-01-12","weight_kg":78}]', '[]') ->> 'body' = '0');
+delete from public.body_measurements where recorded_at > 1000;
+set role authenticated;
+
 set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000b"}';
 insert into public.profiles (name) values ('Pessoa B');
 select id as pb from public.profiles \gset
 select pg_temp.ok('B vê só o próprio perfil', (select array_agg(name) = array['Pessoa B'] from public.profiles));
-select pg_temp.ok('B não vê dados de A', not exists (select 1 from public.body_measurements) and not exists (select 1 from public.workout_sessions) and not exists (select 1 from public.workout_exercises) and not exists (select 1 from public.exercise_sets) and not exists (select 1 from public.fasting_sessions) and not exists (select 1 from public.exercise_substitutions));
+select pg_temp.ok('B não vê dados de A', not exists (select 1 from public.body_measurements) and not exists (select 1 from public.sleep_sessions) and not exists (select 1 from public.recorded_workouts) and not exists (select 1 from public.workout_sessions) and not exists (select 1 from public.workout_exercises) and not exists (select 1 from public.exercise_sets) and not exists (select 1 from public.fasting_sessions) and not exists (select 1 from public.exercise_substitutions));
 with u as (update public.profiles set name = 'invadido' where id = :pa returning 1) select pg_temp.ok('B não altera A', (select count(*) = 0 from u));
 with d as (delete from public.profiles where id = :pa returning 1) select pg_temp.ok('B não apaga A', (select count(*) = 0 from d));
 select pg_temp.fails('B não grava no perfil de A', format('insert into public.body_measurements (profile_id, recorded_at) values (%s, 5)', :pa));
@@ -61,6 +85,12 @@ select pg_temp.ok('importa v2 com séries, sintomas, trocas, modelos e marmitas'
   (select count(*) = 1 from public.exercise_sets where weight_kg = 10)
   and (select count(*) = 1 from public.workout_symptoms y join public.workout_exercises e on e.id = y.exercise_id and e.name = 'B')
   and (select count(*) = 1 from public.exercise_substitutions) and (select count(*) = 1 from public.workout_templates) and (select count(*) = 1 from public.meal_plans));
+\set v3 '{"version":2,"profiles":[{"profile":{"name":"Outra"},"measurements":[{"recorded_at":5,"weight_kg":70,"lean_mass_kg":50}],"activity":[{"recorded_at":5,"source":"apple_health","steps":1,"hrv_ms":30}],"sleep":[{"source":"apple_health","sleep_date":"2026-01-01","started_at":1,"ended_at":2,"deep_minutes":1,"core_minutes":0,"rem_minutes":0,"unspecified_minutes":0,"awake_minutes":0}],"recorded_workouts":[{"source_app":"App","activity":"walking","started_at":7,"duration_seconds":60}]}]}'
+select public.import_backup(:'v3');
+select pg_temp.ok('importa sono e VFC uma vez só', public.import_backup_sleep(:'v3') = 1 and public.import_backup_sleep(:'v3') = 0);
+select pg_temp.ok('importa treinos gravados uma vez só', public.import_backup_recorded(:'v3') = 1 and public.import_backup_recorded(:'v3') = 0);
+select pg_temp.ok('importa a massa magra', (select count(*) = 1 from public.body_measurements where lean_mass_kg = 50));
+select pg_temp.ok('importa a VFC', (select hrv_ms = 30 from public.activity_logs where source = 'apple_health'));
 select pg_temp.fails('arquivo inválido', 'select public.import_backup(''{}'')');
 delete from public.profiles;
 select pg_temp.ok('excluir perfis apaga o histórico', not exists (select 1 from public.workout_sessions) and not exists (select 1 from public.exercise_sets));
