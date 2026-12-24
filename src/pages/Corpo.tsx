@@ -19,7 +19,7 @@ type Field = { key: string; label: string; unit: string };
 type ChartMode = "weight" | "composition" | "tape";
 
 const bioFields: Field[] = [
-  { key: "weightKg", label: "Peso", unit: "kg" }, { key: "bmi", label: "IMC", unit: "" }, { key: "bodyFatPct", label: "Gordura", unit: "%" }, { key: "fatMassKg", label: "Peso da gordura", unit: "kg" },
+  { key: "weightKg", label: "Peso", unit: "kg" }, { key: "bmi", label: "IMC", unit: "" }, { key: "bodyFatPct", label: "Gordura", unit: "%" }, { key: "fatMassKg", label: "Peso da gordura", unit: "kg" }, { key: "leanMassKg", label: "Massa magra", unit: "kg" },
   { key: "skeletalMusclePct", label: "Massa muscular esquelética", unit: "%" }, { key: "skeletalMuscleKg", label: "Peso muscular esquelético", unit: "kg" }, { key: "muscleMassPct", label: "Massa muscular", unit: "%" }, { key: "muscleMassKg", label: "Peso da massa muscular", unit: "kg" },
   { key: "visceralFat", label: "Gordura visceral", unit: "nível" }, { key: "waterPct", label: "Água corporal", unit: "%" }, { key: "waterKg", label: "Peso da água", unit: "kg" }, { key: "metabolismKcal", label: "Metabolismo basal", unit: "kcal/dia" }, { key: "obesityPct", label: "Obesidade", unit: "%" },
 ];
@@ -94,6 +94,7 @@ export default function Corpo() {
     peso: item.weightKg,
     gordura: item.bodyFatPct,
     gorduraKg: item.fatMassKg,
+    magra: item.leanMassKg,
     musculo: item.muscleMassKg,
     agua: item.waterPct,
     cintura: item.waistCm,
@@ -109,7 +110,7 @@ export default function Corpo() {
   const chartLines = chartMode === "weight"
     ? [{ key: "peso", label: "Peso (kg)", color: "var(--chart-1)" }]
     : chartMode === "composition"
-      ? [{ key: "gordura", label: "Gordura (%)", color: "var(--chart-2)" }, { key: "gorduraKg", label: "Gordura (kg)", color: "var(--chart-3)" }, { key: "musculo", label: "Massa muscular (kg)", color: "var(--chart-4)" }, { key: "agua", label: "Água (%)", color: "var(--chart-5)" }]
+      ? [{ key: "gordura", label: "Gordura (%)", color: "var(--chart-2)" }, { key: "gorduraKg", label: "Gordura (kg)", color: "var(--chart-3)" }, { key: "magra", label: "Massa magra (kg)", color: "var(--chart-1)" }, { key: "musculo", label: "Massa muscular (kg)", color: "var(--chart-4)" }, { key: "agua", label: "Água (%)", color: "var(--chart-5)" }]
       : [{ key: "cintura", label: "Cintura", color: "var(--chart-1)" }, { key: "quadril", label: "Quadril", color: "var(--chart-2)" }, { key: "peito", label: "Peito", color: "var(--chart-3)" }, { key: "abdomenSuperior", label: "Abdômen sup.", color: "var(--chart-4)" }, { key: "abdomenInferior", label: "Abdômen inf.", color: "var(--chart-5)" }];
   const latest = measurements.data?.[0];
 

@@ -15,7 +15,7 @@ export type Profile = {
 export type ProfileInput = Partial<Omit<Profile, "id" | "createdAt" | "updatedAt">>;
 
 type MeasureKey =
-  | "weightKg" | "bmi" | "bodyFatPct" | "fatMassKg" | "skeletalMusclePct" | "skeletalMuscleKg" | "muscleMassPct" | "muscleMassKg"
+  | "weightKg" | "bmi" | "bodyFatPct" | "fatMassKg" | "leanMassKg" | "skeletalMusclePct" | "skeletalMuscleKg" | "muscleMassPct" | "muscleMassKg"
   | "visceralFat" | "waterPct" | "waterKg" | "metabolismKcal" | "obesityPct" | "neckCm" | "shoulderCm" | "chestCm" | "waistCm"
   | "leftArmCm" | "rightArmCm" | "leftForearmCm" | "rightForearmCm" | "upperAbdomenCm" | "lowerAbdomenCm" | "leftThighCm"
   | "rightThighCm" | "leftCalfCm" | "rightCalfCm" | "hipCm";
@@ -33,6 +33,11 @@ export type SleepSession = {
   id: number; profileId: number; source: "manual" | "apple_health"; sleepDate: string; startedAt: number; endedAt: number;
   deepMinutes: number; coreMinutes: number; remMinutes: number; unspecifiedMinutes: number; awakeMinutes: number;
   minHeartRate: N; averageHeartRate: N; hrvMs: N; respiratoryRate: N; wristTemperatureC: N;
+};
+
+export type RecordedWorkout = {
+  id: number; profileId: number; sourceApp: string; activity: string; title: T; startedAt: number; durationSeconds: number;
+  activeCalories: N; distanceKm: N; averageHeartRate: N; maxHeartRate: N;
 };
 
 export type Goal = {
