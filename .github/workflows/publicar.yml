@@ -3,21 +3,23 @@ on:
   push: { branches: [main] }
   pull_request:
   workflow_dispatch:
+env:
+  GIT_DEFAULT_HASH: sha256 # este repositório usa SHA-256; sem isto o checkout falha
 permissions:
   contents: read
 jobs:
   verificar:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - run: corepack enable && pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm test
       - run: sudo pnpm test:db
       - run: pnpm build
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with: { path: dist }
   publicar:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -28,4 +30,4 @@ jobs:
     concurrency: { group: pages }
     steps:
       - id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
