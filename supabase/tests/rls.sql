@@ -1,0 +1,72 @@
+\set ON_ERROR_STOP on
+\set QUIET on
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-00000000000a', 'a@example.test'), ('00000000-0000-0000-0000-00000000000b', 'b@example.test');
+
+create function pg_temp.ok(p_test text, p_pass boolean) returns void language plpgsql as $$
+begin if p_pass is not true then raise exception 'FALHOU: %', p_test; end if; raise notice 'ok - %', p_test; end $$;
+create function pg_temp.fails(p_test text, p_sql text) returns void language plpgsql as $$
+begin
+  begin execute p_sql; exception when others then raise notice 'ok - % (%)', p_test, sqlerrm; return; end;
+  raise exception 'FALHOU: % (deveria ser recusado)', p_test;
+end $$;
+
+-- Toda tabela pública tem RLS ligada, e anon não tem acesso a nada.
+select pg_temp.ok('RLS ligada em todas as tabelas', not exists (select 1 from pg_class c where relnamespace='public'::regnamespace and relkind='r' and not relrowsecurity));
+select pg_temp.ok('anon sem permissões em tabelas', not exists (select 1 from pg_class c where relnamespace='public'::regnamespace and relkind='r' and has_table_privilege('anon', c.oid, 'select,insert,update,delete')));
+select pg_temp.ok('anon sem execução de funções', not exists (select 1 from pg_proc p where pronamespace='public'::regnamespace and has_function_privilege('anon', p.oid, 'execute')));
+
+set role authenticated;
+set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000a"}';
+insert into public.profiles (name) values ('Pessoa A');
+select id as pa from public.profiles \gset
+insert into public.body_measurements (profile_id, recorded_at, weight_kg) values (:pa, 1000, 80);
+select public.create_workout(jsonb_build_object('profile_id', :pa, 'title', 'Treino A', 'location', 'home'),
+  '[{"exercise":{"exercise_key":"x","name":"X","muscle_group":"g","position":0,"planned_rest_seconds":0},"sets":[{"set_number":1},{"set_number":2}]}]') as wa \gset
+select id as ea from public.workout_exercises where session_id = :wa \gset
+select pg_temp.ok('treino criado com exercício e séries', (select count(*) = 2 from public.exercise_sets where workout_exercise_id = :ea));
+select public.start_fast(jsonb_build_object('profile_id', :pa, 'protocol', '14_10', 'planned_hours', 14, 'started_at', 1, 'planned_end_at', 2)) as f1 \gset
+select public.start_fast(jsonb_build_object('profile_id', :pa, 'protocol', '16_8', 'planned_hours', 16, 'started_at', 3, 'planned_end_at', 4)) as f2 \gset
+select pg_temp.ok('só um jejum ativo por perfil', (select count(*) = 1 from public.fasting_sessions where status = 'active'));
+select public.replace_exercise(:wa, :ea, 'preference', '', '{"exercise_key":"y","name":"Y","muscle_group":"g","position":9}', '[{"set_number":1}]') as er \gset
+select pg_temp.ok('troca mantém a posição e pula o original', (select e."position" = 0 and e.status = 'pending' from public.workout_exercises e where id = :er) and (select status = 'skipped' and skip_reason = 'other' from public.workout_exercises where id = :ea));
+select pg_temp.fails('troca repetida', format('select public.replace_exercise(%s, %s, ''pain'', null, ''{}'', ''[]'')', :wa, :ea));
+select pg_temp.fails('treino sem exercícios', format('select public.create_workout(''{"profile_id":%s,"title":"t","location":"home"}'', ''[]'')', :pa));
+
+set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000b"}';
+insert into public.profiles (name) values ('Pessoa B');
+select id as pb from public.profiles \gset
+select pg_temp.ok('B vê só o próprio perfil', (select array_agg(name) = array['Pessoa B'] from public.profiles));
+select pg_temp.ok('B não vê dados de A', not exists (select 1 from public.body_measurements) and not exists (select 1 from public.workout_sessions) and not exists (select 1 from public.workout_exercises) and not exists (select 1 from public.exercise_sets) and not exists (select 1 from public.fasting_sessions) and not exists (select 1 from public.exercise_substitutions));
+with u as (update public.profiles set name = 'invadido' where id = :pa returning 1) select pg_temp.ok('B não altera A', (select count(*) = 0 from u));
+with d as (delete from public.profiles where id = :pa returning 1) select pg_temp.ok('B não apaga A', (select count(*) = 0 from d));
+select pg_temp.fails('B não grava no perfil de A', format('insert into public.body_measurements (profile_id, recorded_at) values (%s, 5)', :pa));
+select pg_temp.fails('B não grava em nome de A', format('insert into public.body_measurements (profile_id, user_id, recorded_at) values (%s, ''00000000-0000-0000-0000-00000000000a'', 5)', :pa));
+select pg_temp.fails('B não transfere registro para A', format('update public.profiles set user_id = ''00000000-0000-0000-0000-00000000000a'' where id = %s', :pb));
+select pg_temp.fails('B não cria treino no perfil de A', format('select public.create_workout(''{"profile_id":%s,"title":"t","location":"home"}'', ''[{"exercise":{"exercise_key":"x","name":"X","muscle_group":"g"},"sets":[]}]'')', :pa));
+select pg_temp.fails('B não troca exercício de A', format('select public.replace_exercise(%s, %s, ''pain'', null, ''{"exercise_key":"y","name":"Y","muscle_group":"g"}'', ''[]'')', :wa, :er));
+
+-- Importação: v1 (site antigo) duas vezes, depois v2 com filhos.
+\set v1 '{"version":1,"profiles":[{"profile":{"id":7,"household_key":"k","name":"Pessoa B","birth_date":""},"measurements":[{"id":1,"profile_id":7,"recorded_at":10,"weight_kg":70}],"activity":[{"id":1,"recorded_at":10,"source":"strava","steps":5}],"goals":[{"effective_date":"2026-01-01","move_calories":300,"exercise_minutes":30,"stand_hours":10,"steps":1,"water_ml":1,"sleep_hours":7,"weekly_workout_days":3,"weekly_aerobic_minutes":1}],"workouts":[{"id":9,"title":"Antigo","location":"home","status":"active","created_at":"2026-01-01T00:00:00.000Z"}],"fasts":[{"protocol":"14_10","planned_hours":14,"started_at":1,"planned_end_at":2,"status":"active"}],"achievements":[]}]}'
+select public.import_backup(:'v1') as r1 \gset
+select pg_temp.ok('importa v1 no perfil de mesmo nome', :'r1'::jsonb = '{"profiles":0,"measurements":1,"activity":1,"goals":1,"workouts":1,"fasts":1,"achievements":0}');
+select public.import_backup(:'v1') as r2 \gset
+select pg_temp.ok('importar de novo não duplica', :'r2'::jsonb = '{"profiles":0,"measurements":0,"activity":0,"goals":0,"workouts":0,"fasts":0,"achievements":0}');
+select pg_temp.ok('treino importado não fica preso em andamento', (select status = 'cancelled' from public.workout_sessions));
+select public.import_backup(jsonb_set(:'v1', '{profiles,0,workouts,0,exercises}', '[{"id":1,"exercise_key":"a","name":"A","muscle_group":"g","sets":[{"set_number":1}]}]')) as r2b \gset
+select pg_temp.ok('arquivo completo preenche treino que veio sem exercícios', (select count(*) = 1 from public.workout_sessions) and (select count(*) = 1 from public.exercise_sets));
+\set v2 '{"version":2,"profiles":[{"profile":{"name":"Outra"},"workouts":[{"title":"Novo","location":"home","status":"completed","created_at":"2026-02-01T00:00:00Z","exercises":[{"id":50,"exercise_key":"a","name":"A","muscle_group":"g","position":0,"status":"skipped","sets":[{"set_number":1,"weight_kg":10,"completed":true}]},{"id":51,"exercise_key":"b","name":"B","muscle_group":"g","position":0,"status":"completed","sets":[]}],"symptoms":[{"exercise_id":51,"recorded_at":3,"symptom":"nausea","intensity":2,"action_taken":"monitored"}],"substitutions":[{"original_workout_exercise_id":50,"replacement_workout_exercise_id":51,"reason":"pain","replaced_at":3}]}],"templates":[{"name":"T","focus":"f","location":"home","exercise_plan":[]}],"meal_plan":{"title":"P","plan":{"receitas":[]}}}]}'
+select public.import_backup(:'v2') as r3 \gset
+select pg_temp.ok('importa v2 com séries, sintomas, trocas, modelos e marmitas',
+  (select count(*) = 1 from public.exercise_sets where weight_kg = 10)
+  and (select count(*) = 1 from public.workout_symptoms y join public.workout_exercises e on e.id = y.exercise_id and e.name = 'B')
+  and (select count(*) = 1 from public.exercise_substitutions) and (select count(*) = 1 from public.workout_templates) and (select count(*) = 1 from public.meal_plans));
+select pg_temp.fails('arquivo inválido', 'select public.import_backup(''{}'')');
+delete from public.profiles;
+select pg_temp.ok('excluir perfis apaga o histórico', not exists (select 1 from public.workout_sessions) and not exists (select 1 from public.exercise_sets));
+
+set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000a"}';
+select pg_temp.ok('dados de A continuam intactos', (select count(*) = 1 from public.body_measurements) and (select count(*) = 2 from public.workout_exercises));
+reset role;
+set role anon; set request.jwt.claims = '{}';
+select pg_temp.fails('visitante sem login não lê nada', 'select * from public.profiles');
