@@ -7,7 +7,7 @@ import { toast } from "sonner";
 export default function ImportBackup({ className }: { className?: string }) {
   const input = useRef<HTMLInputElement>(null);
   const importBackup = api.profiles.importBackup.useMutation({
-    onSuccess: summary => toast.success(`Backup importado: ${summary.measurements} medição(ões), ${summary.activity} atividade(s), ${summary.workouts} treino(s) e ${summary.fasts} jejum(ns) novos.`),
+    onSuccess: summary => toast.success(`Backup importado: ${summary.measurements} medição(ões), ${summary.activity} atividade(s), ${summary.workouts} treino(s), ${summary.fasts} jejum(ns) e ${summary.health} registro(s) de saúde novos.`),
     onError: error => toast.error(error.message),
   });
   const read = async (file: File) => {

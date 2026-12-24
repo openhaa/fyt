@@ -18,6 +18,7 @@ const Corpo = lazy(() => import("@/pages/Corpo"));
 const Atividade = lazy(() => import("@/pages/Atividade"));
 const Metas = lazy(() => import("@/pages/Metas"));
 const Marmitas = lazy(() => import("@/pages/Marmitas"));
+const Saude = lazy(() => import("@/pages/Saude"));
 const Ajustes = lazy(() => import("@/pages/Ajustes"));
 
 function Splash() {
@@ -38,6 +39,7 @@ function Private() {
     <Route path="/atividade" component={Atividade} />
     <Route path="/metas" component={Metas} />
     <Route path="/marmitas" component={Marmitas} />
+    <Route path="/saude" component={Saude} />
     <Route path="/ajustes" component={Ajustes} />
     <Route component={NotFound} />
   </Switch></Suspense></AppShell>;

@@ -1,6 +1,7 @@
 import type { FastingGoal, FastingProtocol } from "@shared/fasting";
 import type { MetricType, WorkoutLocation } from "@shared/workout";
 import type { MealPlan } from "@shared/mealPlan";
+import type { Category, DatePrecision } from "@shared/health";
 
 type N = number | null;
 type T = string | null;
@@ -66,4 +67,15 @@ export type Fast = {
 export type NewFast = Pick<Fast, "profileId" | "protocol" | "goal" | "plannedHours" | "startedAt" | "plannedEndAt"> & Partial<Pick<Fast, "preGlucoseMgDl" | "trainedDuringFast" | "notes">>;
 
 export type SavedMealPlan = { id: number; profileId: number; title: string; plan: MealPlan };
-export type ImportSummary = Record<"profiles" | "measurements" | "activity" | "goals" | "workouts" | "fasts" | "achievements", number>;
+export type ImportSummary = Record<"profiles" | "measurements" | "activity" | "goals" | "workouts" | "fasts" | "achievements" | "health", number>;
+
+export type HealthItemKind = "condition" | "medication" | "allergy" | "surgery" | "family" | "alert";
+export type HealthItem = { id: number; profileId: number; kind: HealthItemKind; title: string; detail: T; since: T; done: boolean; position: number };
+export type HealthItemInput = Pick<HealthItem, "kind" | "title" | "detail" | "since">;
+export type HealthEvent = {
+  id: number; profileId: number; eventDate: string; datePrecision: DatePrecision; category: Category; title: string; summary: T; place: T;
+  professional: T; cid: T; daysOff: N; highlight: boolean; documents: string[];
+};
+export type HealthEventInput = Omit<HealthEvent, "id" | "profileId">;
+export type LabResult = { id: number; profileId: number; collectedOn: string; marker: string; value: number; unit: string; refLow: N; refHigh: N; lab: T; notes: T };
+export type LabResultInput = Omit<LabResult, "id" | "profileId">;

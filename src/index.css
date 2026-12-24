@@ -121,3 +121,6 @@
 .text-primary { color: var(--primary-text); }
 
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+
+/* O resumo de saúde sai em papel branco, sem o fundo da tela. */
+@media print { body { background: #fff !important; } @page { margin: 14mm; } }
