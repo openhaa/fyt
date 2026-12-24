@@ -116,6 +116,8 @@ async function exportAll() {
       profile,
       measurements: await from("body_measurements", profile.id),
       activity: await from("activity_logs", profile.id),
+      sleep: await from("sleep_sessions", profile.id),
+      recordedWorkouts: await from("recorded_workouts", profile.id),
       goals: await from("daily_goals", profile.id),
       workouts: await from("workout_sessions", profile.id, `${WORKOUT}, symptoms:workout_symptoms(*), substitutions:exercise_substitutions(*)`),
       fasts: await from("fasting_sessions", profile.id),
@@ -133,7 +135,12 @@ export const api = {
     create: mutation((input: D.ProfileInput & { name: string }) => run<D.Profile>(supabase.from("profiles").insert(toDb(input)).select().single()), ["profiles"]),
     update: mutation(({ profileId, ...values }: D.ProfileInput & { profileId: number }) => run<D.Profile>(supabase.from("profiles").update(toDb(values)).eq("id", profileId).select().single()), ["profiles"]),
     exportAll,
-    importBackup: mutation((backup: unknown) => run<D.ImportSummary>(supabase.rpc("import_backup", { p_backup: toDb(backup) })), ["profiles", "measurements", "activity", "goals", "workouts", "workout", "fasts", "summary", "mealPlan", "healthItems", "healthEvents", "labResults"]),
+    importBackup: mutation(async (backup: unknown) => {
+      const summary = await run<D.ImportSummary>(supabase.rpc("import_backup", { p_backup: toDb(backup) }));
+      await run(supabase.rpc("import_backup_sleep", { p_backup: toDb(backup) }));
+      await run(supabase.rpc("import_backup_recorded", { p_backup: toDb(backup) }));
+      return summary;
+    }, ["profiles", "measurements", "activity", "sleep", "recordedWorkouts", "goals", "workouts", "workout", "fasts", "summary", "mealPlan", "healthItems", "healthEvents", "labResults"]),
     deleteAll: mutation(async (_: void) => { await removeAllFiles(); await run(supabase.from("profiles").delete().gt("id", 0)); }, []),
   },
   measurements: {
@@ -150,6 +157,12 @@ export const api = {
       if (unique.length) await run(supabase.from("activity_logs").upsert(unique.map(row => toDb({ profileId, ...row })), { onConflict: "profile_id,source,recorded_at" }));
       return unique.length;
     }, ["activity", "summary"]),
+  },
+  sleep: {
+    list: query("sleep", recent<D.SleepSession>("sleep_sessions", "started_at", 60)),
+  },
+  recordedWorkouts: {
+    list: query("recordedWorkouts", recent<D.RecordedWorkout>("recorded_workouts", "started_at", 10)),
   },
   goals: {
     latest: query("goals", ({ profileId }: ByProfile) => run<D.Goal | null>(supabase.from("daily_goals").select("*").eq("profile_id", profileId).order("effective_date", { ascending: false }).limit(1).maybeSingle())),

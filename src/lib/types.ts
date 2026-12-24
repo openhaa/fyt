@@ -16,19 +16,30 @@ export type Profile = {
 export type ProfileInput = Partial<Omit<Profile, "id" | "createdAt" | "updatedAt">>;
 
 type MeasureKey =
-  | "weightKg" | "bmi" | "bodyFatPct" | "fatMassKg" | "skeletalMusclePct" | "skeletalMuscleKg" | "muscleMassPct" | "muscleMassKg"
+  | "weightKg" | "bmi" | "bodyFatPct" | "fatMassKg" | "leanMassKg" | "skeletalMusclePct" | "skeletalMuscleKg" | "muscleMassPct" | "muscleMassKg"
   | "visceralFat" | "waterPct" | "waterKg" | "metabolismKcal" | "obesityPct" | "neckCm" | "shoulderCm" | "chestCm" | "waistCm"
   | "leftArmCm" | "rightArmCm" | "leftForearmCm" | "rightForearmCm" | "upperAbdomenCm" | "lowerAbdomenCm" | "leftThighCm"
   | "rightThighCm" | "leftCalfCm" | "rightCalfCm" | "hipCm";
-export type Measurement = { id: number; profileId: number; recordedAt: number; notes: T; createdAt: string } & Record<MeasureKey, N>;
+export type Measurement = { id: number; profileId: number; recordedAt: number; source: "manual" | "apple_health"; notes: T; createdAt: string } & Record<MeasureKey, N>;
 export type MeasurementInput = { recordedAt: number; notes?: T } & Partial<Record<MeasureKey, N>>;
 
 export type ActivitySource = "manual" | "apple_health" | "apple_watch" | "strava" | "scale";
 type ActivityKey =
   | "steps" | "activeCalories" | "exerciseMinutes" | "standHours" | "distanceKm" | "restingHeartRate" | "averageHeartRate"
-  | "maxHeartRate" | "sleepHours" | "bloodGlucoseMgDl" | "systolicBp" | "diastolicBp" | "vo2Max";
+  | "maxHeartRate" | "hrvMs" | "respiratoryRate" | "sleepHours" | "bloodGlucoseMgDl" | "systolicBp" | "diastolicBp" | "vo2Max";
 export type ActivityLog = { id: number; profileId: number; recordedAt: number; source: ActivitySource; notes: T; createdAt: string } & Record<ActivityKey, N>;
 export type ActivityInput = { recordedAt: number; source: ActivitySource; notes?: T } & Partial<Record<ActivityKey, N>>;
+
+export type SleepSession = {
+  id: number; profileId: number; source: "manual" | "apple_health"; sleepDate: string; startedAt: number; endedAt: number;
+  deepMinutes: number; coreMinutes: number; remMinutes: number; unspecifiedMinutes: number; awakeMinutes: number;
+  minHeartRate: N; averageHeartRate: N; hrvMs: N; respiratoryRate: N; wristTemperatureC: N;
+};
+
+export type RecordedWorkout = {
+  id: number; profileId: number; sourceApp: string; activity: string; title: T; startedAt: number; durationSeconds: number;
+  activeCalories: N; distanceKm: N; averageHeartRate: N; maxHeartRate: N;
+};
 
 export type Goal = {
   id: number; profileId: number; effectiveDate: string; moveCalories: number; exerciseMinutes: number; standHours: number; steps: number;
