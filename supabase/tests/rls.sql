@@ -31,6 +31,12 @@ select pg_temp.ok('só um jejum ativo por perfil', (select count(*) = 1 from pub
 select public.replace_exercise(:wa, :ea, 'preference', '', '{"exercise_key":"y","name":"Y","muscle_group":"g","position":9}', '[{"set_number":1}]') as er \gset
 select pg_temp.ok('troca mantém a posição e pula o original', (select e."position" = 0 and e.status = 'pending' from public.workout_exercises e where id = :er) and (select status = 'skipped' and skip_reason = 'other' from public.workout_exercises where id = :ea));
 select pg_temp.fails('troca repetida', format('select public.replace_exercise(%s, %s, ''pain'', null, ''{}'', ''[]'')', :wa, :ea));
+insert into public.lab_results (profile_id, collected_on, marker, value) values (:pa, '2026-01-10', 'glicose', 90);
+insert into public.health_items (profile_id, kind, title) values (:pa, 'allergy', 'Teste');
+insert into public.health_events (profile_id, event_date, category, title) values (:pa, '2026-01-10', 'lab', 'Exame de teste');
+insert into storage.objects (bucket_id, name) values ('saude', '00000000-0000-0000-0000-00000000000a/1/exame.pdf');
+select pg_temp.ok('A vê o próprio documento', (select count(*) = 1 from storage.objects));
+select pg_temp.fails('resultado repetido no mesmo dia', format('insert into public.lab_results (profile_id, collected_on, marker, value) values (%s, ''2026-01-10'', ''glicose'', 91)', :pa));
 select pg_temp.fails('treino sem exercícios', format('select public.create_workout(''{"profile_id":%s,"title":"t","location":"home"}'', ''[]'')', :pa));
 
 -- Cópia diária do Apple Saúde: só a rotina executa, e repetir não duplica.
@@ -62,6 +68,12 @@ insert into public.profiles (name) values ('Pessoa B');
 select id as pb from public.profiles \gset
 select pg_temp.ok('B vê só o próprio perfil', (select array_agg(name) = array['Pessoa B'] from public.profiles));
 select pg_temp.ok('B não vê dados de A', not exists (select 1 from public.body_measurements) and not exists (select 1 from public.sleep_sessions) and not exists (select 1 from public.recorded_workouts) and not exists (select 1 from public.workout_sessions) and not exists (select 1 from public.workout_exercises) and not exists (select 1 from public.exercise_sets) and not exists (select 1 from public.fasting_sessions) and not exists (select 1 from public.exercise_substitutions));
+select pg_temp.ok('B não vê a saúde nem os documentos de A', not exists (select 1 from public.lab_results) and not exists (select 1 from public.health_items) and not exists (select 1 from public.health_events) and not exists (select 1 from storage.objects));
+select pg_temp.fails('B não grava exame no perfil de A', format('insert into public.lab_results (profile_id, collected_on, marker, value) values (%s, ''2026-01-11'', ''glicose'', 1)', :pa));
+select pg_temp.fails('B não importa saúde no perfil de A', format('select public.import_health(%s, ''{"items":[{"kind":"allergy","title":"x"}]}'')', :pa));
+select pg_temp.fails('B não envia arquivo para a pasta de A', 'insert into storage.objects (bucket_id, name) values (''saude'', ''00000000-0000-0000-0000-00000000000a/1/x.pdf'')');
+select pg_temp.fails('arquivo fora de pasta', 'insert into storage.objects (bucket_id, name) values (''saude'', ''x.pdf'')');
+with d as (delete from storage.objects returning 1) select pg_temp.ok('B não apaga documento de A', (select count(*) = 0 from d));
 with u as (update public.profiles set name = 'invadido' where id = :pa returning 1) select pg_temp.ok('B não altera A', (select count(*) = 0 from u));
 with d as (delete from public.profiles where id = :pa returning 1) select pg_temp.ok('B não apaga A', (select count(*) = 0 from d));
 select pg_temp.fails('B não grava no perfil de A', format('insert into public.body_measurements (profile_id, recorded_at) values (%s, 5)', :pa));
@@ -73,9 +85,9 @@ select pg_temp.fails('B não troca exercício de A', format('select public.repla
 -- Importação: v1 (site antigo) duas vezes, depois v2 com filhos.
 \set v1 '{"version":1,"profiles":[{"profile":{"id":7,"household_key":"k","name":"Pessoa B","birth_date":""},"measurements":[{"id":1,"profile_id":7,"recorded_at":10,"weight_kg":70}],"activity":[{"id":1,"recorded_at":10,"source":"strava","steps":5}],"goals":[{"effective_date":"2026-01-01","move_calories":300,"exercise_minutes":30,"stand_hours":10,"steps":1,"water_ml":1,"sleep_hours":7,"weekly_workout_days":3,"weekly_aerobic_minutes":1}],"workouts":[{"id":9,"title":"Antigo","location":"home","status":"active","created_at":"2026-01-01T00:00:00.000Z"}],"fasts":[{"protocol":"14_10","planned_hours":14,"started_at":1,"planned_end_at":2,"status":"active"}],"achievements":[]}]}'
 select public.import_backup(:'v1') as r1 \gset
-select pg_temp.ok('importa v1 no perfil de mesmo nome', :'r1'::jsonb = '{"profiles":0,"measurements":1,"activity":1,"goals":1,"workouts":1,"fasts":1,"achievements":0}');
+select pg_temp.ok('importa v1 no perfil de mesmo nome', :'r1'::jsonb = '{"profiles":0,"measurements":1,"activity":1,"goals":1,"workouts":1,"fasts":1,"achievements":0,"health":0}');
 select public.import_backup(:'v1') as r2 \gset
-select pg_temp.ok('importar de novo não duplica', :'r2'::jsonb = '{"profiles":0,"measurements":0,"activity":0,"goals":0,"workouts":0,"fasts":0,"achievements":0}');
+select pg_temp.ok('importar de novo não duplica', :'r2'::jsonb = '{"profiles":0,"measurements":0,"activity":0,"goals":0,"workouts":0,"fasts":0,"achievements":0,"health":0}');
 select pg_temp.ok('treino importado não fica preso em andamento', (select status = 'cancelled' from public.workout_sessions));
 select public.import_backup(jsonb_set(:'v1', '{profiles,0,workouts,0,exercises}', '[{"id":1,"exercise_key":"a","name":"A","muscle_group":"g","sets":[{"set_number":1}]}]')) as r2b \gset
 select pg_temp.ok('arquivo completo preenche treino que veio sem exercícios', (select count(*) = 1 from public.workout_sessions) and (select count(*) = 1 from public.exercise_sets));
@@ -91,12 +103,17 @@ select pg_temp.ok('importa sono e VFC uma vez só', public.import_backup_sleep(:
 select pg_temp.ok('importa treinos gravados uma vez só', public.import_backup_recorded(:'v3') = 1 and public.import_backup_recorded(:'v3') = 0);
 select pg_temp.ok('importa a massa magra', (select count(*) = 1 from public.body_measurements where lean_mass_kg = 50));
 select pg_temp.ok('importa a VFC', (select hrv_ms = 30 from public.activity_logs where source = 'apple_health'));
+\set v4 '{"version":3,"profiles":[{"profile":{"name":"Outra"},"health":{"items":[{"kind":"condition","title":"Exemplo"}],"events":[{"event_date":"2026-01-01","category":"lab","title":"Exame","documents":["a.pdf"]}],"results":[{"collected_on":"2026-01-01","marker":"glicose","value":90.5}]}}]}'
+select pg_temp.ok('importa saúde', (public.import_backup(:'v4') ->> 'health')::int = 3);
+select pg_temp.ok('importar saúde de novo não duplica', (public.import_backup(:'v4') ->> 'health')::int = 0);
 select pg_temp.fails('arquivo inválido', 'select public.import_backup(''{}'')');
 delete from public.profiles;
-select pg_temp.ok('excluir perfis apaga o histórico', not exists (select 1 from public.workout_sessions) and not exists (select 1 from public.exercise_sets));
+select pg_temp.ok('excluir perfis apaga o histórico', not exists (select 1 from public.workout_sessions) and not exists (select 1 from public.exercise_sets) and not exists (select 1 from public.lab_results) and not exists (select 1 from public.health_events) and not exists (select 1 from public.health_items));
 
 set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000a"}';
-select pg_temp.ok('dados de A continuam intactos', (select count(*) = 1 from public.body_measurements) and (select count(*) = 2 from public.workout_exercises));
+select pg_temp.ok('dados de A continuam intactos', (select count(*) = 1 from public.body_measurements) and (select count(*) = 2 from public.workout_exercises) and (select count(*) = 1 from public.lab_results));
 reset role;
 set role anon; set request.jwt.claims = '{}';
 select pg_temp.fails('visitante sem login não lê nada', 'select * from public.profiles');
+select pg_temp.fails('visitante sem login não lê exames', 'select * from public.lab_results');
+select pg_temp.ok('visitante sem login não vê documentos', not exists (select 1 from storage.objects));

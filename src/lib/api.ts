@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type UseMutationOptions } from "@tanstack/react-query";
 import { fromDb, toDb } from "@shared/case";
+import { fileKey } from "@shared/health";
 import type { MealPlan } from "@shared/mealPlan";
 import { supabase } from "./supabase";
 import type * as D from "./types";
@@ -71,12 +72,46 @@ const recent = <T>(table: string, column: string, fallback: number) => ({ profil
 const listWorkouts = recent<D.WorkoutSession>("workout_sessions", "created_at", 30);
 const listActivity = recent<D.ActivityLog>("activity_logs", "recorded_at", 30);
 
+/** Lista completa de uma tabela de saúde do perfil, da mais recente para a mais antiga. */
+const health = <T>(table: string, column: string) => ({ profileId }: ByProfile) =>
+  all<T>((start, end) => supabase.from(table).select("*").eq("profile_id", profileId).order(column, { ascending: false }).order("id").range(start, end));
+/** Incluir, alterar e excluir seguem o mesmo caminho nas três tabelas de saúde. */
+const healthWrites = <I extends object>(table: string, name: string) => ({
+  save: mutation(async ({ profileId, id, values }: { profileId: number; id: number | null; values: Partial<I> }) => {
+    await run(id ? supabase.from(table).update(toDb(values)).eq("id", id) : supabase.from(table).insert(toDb({ profileId, ...values })));
+  }, [name]),
+  remove: mutation(async ({ id }: { id: number }) => { await run(supabase.from(table).delete().eq("id", id)); }, [name]),
+});
+
+/** Documentos ficam na pasta <usuário>/<perfil> de uma área privada; as regras do banco só abrem a pasta do dono. */
+const files = () => supabase.storage.from("saude");
+async function folder(profileId?: number) {
+  const { data } = await supabase.auth.getSession();
+  if (!data.session) throw new Error("Entre de novo na sua conta.");
+  return profileId ? `${data.session.user.id}/${profileId}` : data.session.user.id;
+}
+async function listFolder(path: string) {
+  const names: string[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    const part = await run<{ name: string }[]>(files().list(path, { limit: 1000, offset }));
+    names.push(...part.map(item => item.name));
+    if (part.length < 1000) return names;
+  }
+}
+async function removeAllFiles() {
+  const root = await folder();
+  for (const profile of await listFolder(root)) {
+    const names = await listFolder(`${root}/${profile}`);
+    for (let i = 0; i < names.length; i += 100) await run(files().remove(names.slice(i, i + 100).map(name => `${root}/${profile}/${name}`)));
+  }
+}
+
 async function exportAll() {
   const profiles = await run<D.Profile[]>(supabase.from("profiles").select("*").order("id"));
   const from = (table: string, id: number, columns = "*") => all<Record<string, unknown>>((start, end) => supabase.from(table).select(columns).eq("profile_id", id).order("id").range(start, end));
   return {
     exportedAt: Date.now(),
-    version: 2,
+    version: 3,
     profiles: await Promise.all(profiles.map(async profile => ({
       profile,
       measurements: await from("body_measurements", profile.id),
@@ -89,6 +124,7 @@ async function exportAll() {
       templates: await from("workout_templates", profile.id),
       achievements: await from("achievements", profile.id),
       mealPlan: (await from("meal_plans", profile.id))[0] ?? null,
+      health: { items: await from("health_items", profile.id), events: await from("health_events", profile.id), results: await from("lab_results", profile.id) },
     }))),
   };
 }
@@ -104,8 +140,8 @@ export const api = {
       await run(supabase.rpc("import_backup_sleep", { p_backup: toDb(backup) }));
       await run(supabase.rpc("import_backup_recorded", { p_backup: toDb(backup) }));
       return summary;
-    }, ["profiles", "measurements", "activity", "sleep", "recordedWorkouts", "goals", "workouts", "workout", "fasts", "summary", "mealPlan"]),
-    deleteAll: mutation(async (_: void) => { await run(supabase.from("profiles").delete().gt("id", 0)); }, []),
+    }, ["profiles", "measurements", "activity", "sleep", "recordedWorkouts", "goals", "workouts", "workout", "fasts", "summary", "mealPlan", "healthItems", "healthEvents", "labResults"]),
+    deleteAll: mutation(async (_: void) => { await removeAllFiles(); await run(supabase.from("profiles").delete().gt("id", 0)); }, []),
   },
   measurements: {
     list: query("measurements", recent<D.Measurement>("body_measurements", "recorded_at", 30)),
@@ -161,5 +197,24 @@ export const api = {
     get: query("mealPlan", ({ profileId }: ByProfile) => run<D.SavedMealPlan | null>(supabase.from("meal_plans").select("*").eq("profile_id", profileId).maybeSingle())),
     save: mutation(async (input: { profileId: number; title: string; plan: MealPlan }) => { await run(supabase.from("meal_plans").upsert(toDb(input), { onConflict: "profile_id" })); }, ["mealPlan"]),
     remove: mutation(async ({ profileId }: ByProfile) => { await run(supabase.from("meal_plans").delete().eq("profile_id", profileId)); }, ["mealPlan"]),
+  },
+  health: {
+    items: { list: query("healthItems", health<D.HealthItem>("health_items", "created_at")), ...healthWrites<D.HealthItemInput & { done: boolean }>("health_items", "healthItems") },
+    events: { list: query("healthEvents", health<D.HealthEvent>("health_events", "event_date")), ...healthWrites<D.HealthEventInput>("health_events", "healthEvents") },
+    results: { list: query("labResults", health<D.LabResult>("lab_results", "collected_on")), ...healthWrites<D.LabResultInput>("lab_results", "labResults") },
+    files: {
+      list: query("healthFiles", async ({ profileId }: ByProfile) => listFolder(await folder(profileId))),
+      upload: mutation(async ({ profileId, picked }: { profileId: number; picked: File[] }) => {
+        const path = await folder(profileId), failed: string[] = [];
+        for (const file of picked) {
+          const { error } = await files().upload(`${path}/${fileKey(file.name)}`, file, { upsert: true, contentType: file.type });
+          if (error) failed.push(file.name);
+        }
+        return { sent: picked.length - failed.length, failed };
+      }, ["healthFiles"]),
+      remove: mutation(async ({ profileId, name }: { profileId: number; name: string }) => { await run(files().remove([`${await folder(profileId)}/${name}`])); }, ["healthFiles"]),
+      /** Endereço temporário, válido por cinco minutos. */
+      link: async (profileId: number, name: string) => (await run<{ signedUrl: string }>(files().createSignedUrl(`${await folder(profileId)}/${name}`, 300))).signedUrl,
+    },
   },
 };

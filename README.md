@@ -9,7 +9,7 @@ Aplicativo web instalável (iPhone, Android e computador). As telas ficam no Git
 | Pasta | Conteúdo |
 | --- | --- |
 | `src/` | Telas, login e acesso aos dados (`src/lib/api.ts`) |
-| `shared/` | Regras de treino, jejum, metas e importação, com testes |
+| `shared/` | Regras de treino, jejum, metas, saúde e importação, com testes |
 | `supabase/migrations/` | Tabelas, regras de acesso e funções do banco |
 | `supabase/tests/` | Testes das regras de acesso, em um Postgres temporário |
 | `tools/` | Ferramenta para trazer o histórico do site antigo |
@@ -36,4 +36,5 @@ pnpm test:db    # requer PostgreSQL 15 ou mais novo instalado
 1. Aplicar os arquivos de `supabase/migrations/`, em ordem.
 2. Em Authentication, desligar o cadastro aberto ("Allow new users to sign up") e definir o tamanho mínimo da senha em 8.
 3. Em URL Configuration, usar `https://fyt.ynfra.pro` como Site URL e Redirect URL.
-4. Convidar cada pessoa em Authentication > Users > Invite user.
+4. Os PDFs do histórico de saúde ficam no bucket privado `saude`, criado pela migração. O backup diário do banco não os inclui.
+5. Convidar cada pessoa em Authentication > Users > Invite user.
