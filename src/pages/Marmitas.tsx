@@ -14,7 +14,7 @@ function RecipeCard({ receita }: { receita: Receita }) {
   const [open, setOpen] = useState(false);
   const id = `receita-${receita.id}`;
   return <Card className="gap-0 overflow-hidden py-0">
-    <div className="recipe-cover relative flex h-32 items-end justify-between p-4"><ChefHat aria-hidden className="absolute right-4 top-4 h-12 w-12 text-white/10" /><Badge>{receita.tagLabel || "Receita"}</Badge><Badge className="bg-brand-yellow text-brand-ink">{unit(receita.marmitas, "marmita", "marmitas")}</Badge></div>
+    <div className={`recipe-cover relative flex items-end justify-between p-3 ${receita.imagem ? "aspect-[2/1]" : "h-32"}`}>{receita.imagem ? <img src={receita.imagem} alt={`Ilustração da marmita: ${receita.proteina}, ${receita.vegetal} e ${receita.carboidrato}`} width={1000} height={500} loading="lazy" className="absolute inset-0 h-full w-full object-cover" /> : <ChefHat aria-hidden className="absolute right-4 top-4 h-12 w-12 text-white/10" />}<Badge className="relative">{receita.tagLabel || "Receita"}</Badge><Badge className="relative bg-brand-yellow text-brand-ink">{unit(receita.marmitas, "marmita", "marmitas")}</Badge></div>
     <CardContent className="flex flex-1 flex-col p-5">
       <h3 id={`${id}-t`} className="text-xl font-extrabold">{receita.nome}</h3>
       <dl className="my-4 grid grid-cols-3 gap-2">{[["Proteína", receita.proteina], ["Vegetal", receita.vegetal], ["Carboidrato", receita.carboidrato]].map(([label, value]) => <div key={label} className="rounded-xl bg-muted p-2.5"><dt className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{label}</dt><dd className="mt-1 text-xs font-semibold leading-tight">{value}</dd></div>)}</dl>

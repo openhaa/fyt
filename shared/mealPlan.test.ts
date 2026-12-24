@@ -11,4 +11,10 @@ describe("parseMealPlan", () => {
   it.each([null, [], {}, { receitas: [] }, { receitas: [{ nome: "x" }] }, { receitas: [{ ...receita, ingredientes: "sal" }] }, { receitas: [{ ...receita, preparo: undefined }] }, { receitas: [receita], condimentos: [{ categoria: "x" }] }])("recusa formato inválido %#", raw => {
     expect(() => parseMealPlan(raw)).toThrow();
   });
+  it("mantém só imagens do próprio aplicativo", () => {
+    const imagem = (valor: unknown) => parseMealPlan({ receitas: [{ ...receita, imagem: valor }] }).plan.receitas[0].imagem;
+    expect(imagem("/marmitas/frango-assado.webp")).toBe("/marmitas/frango-assado.webp");
+    expect(imagem("https://exemplo.com/foto.webp")).toBeUndefined();
+    expect(imagem("/marmitas/../x.webp")).toBeUndefined();
+  });
 });
