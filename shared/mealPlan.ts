@@ -31,7 +31,8 @@ export function parseMealPlan(raw: unknown): { title: string; plan: MealPlan } {
     && listOf(source.condimentos, item => text(item.categoria) && texts(item.itens))
     && listOf(source.dicasCongelamento, item => text(item.titulo) && text(item.descricao));
   if (!valid) throw new Error("Este arquivo não é um plano de marmitas válido.");
+  // A pasta não pode ter o nome de uma tela, senão o GitHub Pages muda o endereço dela.
   // Só imagens do próprio aplicativo: um arquivo de plano não pode apontar para outro site.
-  const receitas = (source.receitas as Receita[]).map(({ imagem, ...receita }) => typeof imagem === "string" && /^\/marmitas\/[a-z0-9-]+\.webp$/.test(imagem) ? { ...receita, imagem } : receita);
+  const receitas = (source.receitas as Receita[]).map(({ imagem, ...receita }) => typeof imagem === "string" && /^\/ilustracoes\/[a-z0-9-]+\.webp$/.test(imagem) ? { ...receita, imagem } : receita);
   return { title: isObject(raw) && text(raw.title) ? String(raw.title) : "Plano de marmitas", plan: { ...source, receitas } as unknown as MealPlan };
 }

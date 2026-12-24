@@ -13,8 +13,8 @@ describe("parseMealPlan", () => {
   });
   it("mantém só imagens do próprio aplicativo", () => {
     const imagem = (valor: unknown) => parseMealPlan({ receitas: [{ ...receita, imagem: valor }] }).plan.receitas[0].imagem;
-    expect(imagem("/marmitas/frango-assado.webp")).toBe("/marmitas/frango-assado.webp");
+    expect(imagem("/ilustracoes/frango-assado.webp")).toBe("/ilustracoes/frango-assado.webp");
     expect(imagem("https://exemplo.com/foto.webp")).toBeUndefined();
-    expect(imagem("/marmitas/../x.webp")).toBeUndefined();
+    expect(imagem("/ilustracoes/../x.webp")).toBeUndefined();
   });
 });
