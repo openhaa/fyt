@@ -17,7 +17,7 @@ jobs:
       - run: corepack enable && pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm test
-      - run: sudo pnpm test:db
+      - run: sudo bash supabase/tests/run.sh
       - run: pnpm build
       - uses: actions/upload-pages-artifact@v5
         with: { path: dist }
