@@ -32,6 +32,10 @@ select public.replace_exercise(:wa, :ea, 'preference', '', '{"exercise_key":"y",
 select pg_temp.ok('troca mantém a posição e pula o original', (select e."position" = 0 and e.status = 'pending' from public.workout_exercises e where id = :er) and (select status = 'skipped' and skip_reason = 'other' from public.workout_exercises where id = :ea));
 select pg_temp.fails('troca repetida', format('select public.replace_exercise(%s, %s, ''pain'', null, ''{}'', ''[]'')', :wa, :ea));
 insert into public.lab_results (profile_id, collected_on, marker, value) values (:pa, '2026-01-10', 'glicose', 90);
+select pg_temp.ok('treino sem tags continua aceito', (select tags = '{}' from public.workout_sessions where id = :wa));
+select public.create_workout(jsonb_build_object('profile_id', :pa, 'title', 'Com tags', 'location', 'home', 'tags', '["Viagem","Em jejum"]'::jsonb), '[{"exercise":{"exercise_key":"x","name":"X","muscle_group":"g"},"sets":[]}]') as wt \gset
+select pg_temp.ok('treino guarda as tags', (select tags = array['Viagem', 'Em jejum'] from public.workout_sessions where id = :wt));
+delete from public.workout_sessions where id = :wt;
 insert into public.health_items (profile_id, kind, title) values (:pa, 'allergy', 'Teste');
 insert into public.health_events (profile_id, event_date, category, title) values (:pa, '2026-01-10', 'lab', 'Exame de teste');
 insert into storage.objects (bucket_id, name) values ('saude', '00000000-0000-0000-0000-00000000000a/1/exame.pdf');
@@ -56,7 +60,10 @@ select pg_temp.ok('cópia converte e não duplica', (select count(*) = 2 from pu
   and (select weight_kg = 80.04 and body_fat_pct = 25 and fat_mass_kg = 20 and lean_mass_kg = 60 from public.body_measurements where source = 'apple_health'));
 reset role;
 \set treinos '[{"start_at":"2026-01-10T19:00:00-03:00","activity":"walking","duration_s":1800.4,"energy_kcal":100.5,"distance_m":2000,"avg_hr":99.6,"max_hr":120,"title":null,"source":"App"}]'
-select public.sync_apple_workouts(:pa, :'treinos'); select public.sync_apple_workouts(:pa, :'treinos');
+select public.sync_apple_workouts(:pa, :'treinos');
+update public.recorded_workouts set tags = array['Viagem'];
+select public.sync_apple_workouts(:pa, :'treinos');
+select pg_temp.ok('a cópia diária não apaga as tags', (select tags = array['Viagem'] from public.recorded_workouts));
 select pg_temp.ok('treino copiado uma vez, já convertido', (select count(*) = 1 and bool_and(duration_seconds = 1800 and distance_km = 2 and average_heart_rate = 100) from public.recorded_workouts));
 insert into public.body_measurements (user_id, profile_id, recorded_at, weight_kg) values ('00000000-0000-0000-0000-00000000000a', :pa, extract(epoch from timestamptz '2026-01-12T22:30:00-03:00') * 1000, 79);
 select pg_temp.ok('peso digitado no mesmo dia tem prioridade', public.sync_apple_health(:pa, '[{"date":"2026-01-12","weight_kg":78}]', '[]') ->> 'body' = '0');
@@ -106,6 +113,12 @@ select pg_temp.ok('importa a VFC', (select hrv_ms = 30 from public.activity_logs
 \set v4 '{"version":3,"profiles":[{"profile":{"name":"Outra"},"health":{"items":[{"kind":"condition","title":"Exemplo"}],"events":[{"event_date":"2026-01-01","category":"lab","title":"Exame","documents":["a.pdf"]}],"results":[{"collected_on":"2026-01-01","marker":"glicose","value":90.5}]}}]}'
 select pg_temp.ok('importa saúde', (public.import_backup(:'v4') ->> 'health')::int = 3);
 select pg_temp.ok('importar saúde de novo não duplica', (public.import_backup(:'v4') ->> 'health')::int = 0);
+\set v5 '{"version":3,"profiles":[{"profile":{"name":"Outra"},"workouts":[{"title":"Novo","location":"home","status":"completed","created_at":"2026-02-01T00:00:00Z","tags":["Cansado"]}],"recorded_workouts":[{"source_app":"App","activity":"walking","started_at":7,"duration_seconds":60,"tags":["Viagem"]}],"health":{"events":[{"event_date":"2026-01-01","category":"lab","title":"Exame","tags":["Check-up 2026","Ombro"]}]}}]}'
+select public.import_backup(:'v5'); select public.import_backup_recorded(:'v5');
+select pg_temp.ok('importa tags uma vez só', public.import_backup_tags(:'v5') = 3 and public.import_backup_tags(:'v5') = 0);
+select pg_temp.ok('tags importadas nos registros certos', (select tags = array['Check-up 2026', 'Ombro'] from public.health_events) and (select tags = array['Cansado'] from public.workout_sessions where title = 'Novo') and (select tags = array['Viagem'] from public.recorded_workouts));
+select pg_temp.ok('backup antigo, sem tags, é aceito', public.import_backup_tags(:'v4') = 0);
+select pg_temp.fails('tags demais', 'update public.health_events set tags = array_fill(''x''::text, array[21])');
 select pg_temp.fails('arquivo inválido', 'select public.import_backup(''{}'')');
 delete from public.profiles;
 select pg_temp.ok('excluir perfis apaga o histórico', not exists (select 1 from public.workout_sessions) and not exists (select 1 from public.exercise_sets) and not exists (select 1 from public.lab_results) and not exists (select 1 from public.health_events) and not exists (select 1 from public.health_items));
