@@ -38,7 +38,7 @@ export type SleepSession = {
 
 export type RecordedWorkout = {
   id: number; profileId: number; sourceApp: string; activity: string; title: T; startedAt: number; durationSeconds: number;
-  activeCalories: N; distanceKm: N; averageHeartRate: N; maxHeartRate: N;
+  activeCalories: N; distanceKm: N; averageHeartRate: N; maxHeartRate: N; tags: string[];
 };
 
 export type Goal = {
@@ -51,7 +51,7 @@ export type WorkoutSession = {
   id: number; profileId: number; title: string; location: WorkoutLocation; equipmentNotes: T; plannedDurationMinutes: N;
   startedAt: N; finishedAt: N; status: "planned" | "active" | "completed" | "cancelled"; focus: T; preGlucoseMgDl: N; postGlucoseMgDl: N;
   preSystolicBp: N; preDiastolicBp: N; shoulderPainLeftBefore: N; shoulderPainRightBefore: N; activeCalories: N; averageHeartRate: N;
-  maxHeartRate: N; xpEarned: number; notes: T; createdAt: string; updatedAt: string;
+  maxHeartRate: N; xpEarned: number; notes: T; tags: string[]; createdAt: string; updatedAt: string;
 };
 export type ExerciseSet = {
   id: number; workoutExerciseId: number; setNumber: number; plannedReps: N; completedReps: N; weightKg: N; durationSeconds: N;
@@ -67,7 +67,7 @@ export type WorkoutExercise = {
 export type WorkoutDetail = { session: WorkoutSession; exercises: WorkoutExercise[] };
 export type NewExercise = Pick<WorkoutExercise, "exerciseKey" | "name" | "muscleGroup" | "equipment" | "videoUrl" | "position" | "plannedSets" | "plannedReps" | "plannedRestSeconds" | "metricType">;
 export type NewSet = { setNumber: number; plannedReps: N };
-export type NewSession = Pick<WorkoutSession, "profileId" | "title" | "location"> & Partial<Pick<WorkoutSession, "equipmentNotes" | "plannedDurationMinutes" | "focus" | "preGlucoseMgDl" | "preSystolicBp" | "preDiastolicBp" | "shoulderPainLeftBefore" | "shoulderPainRightBefore" | "notes">>;
+export type NewSession = Pick<WorkoutSession, "profileId" | "title" | "location"> & Partial<Pick<WorkoutSession, "equipmentNotes" | "plannedDurationMinutes" | "focus" | "preGlucoseMgDl" | "preSystolicBp" | "preDiastolicBp" | "shoulderPainLeftBefore" | "shoulderPainRightBefore" | "notes" | "tags">>;
 export type SymptomInput = { sessionId: number; exerciseId: N; recordedAt: number; symptom: string; intensity: number; actionTaken: string; notes: T };
 
 export type Fast = {
@@ -85,7 +85,7 @@ export type HealthItem = { id: number; profileId: number; kind: HealthItemKind; 
 export type HealthItemInput = Pick<HealthItem, "kind" | "title" | "detail" | "since">;
 export type HealthEvent = {
   id: number; profileId: number; eventDate: string; datePrecision: DatePrecision; category: Category; title: string; summary: T; place: T;
-  professional: T; cid: T; daysOff: N; highlight: boolean; documents: string[];
+  professional: T; cid: T; daysOff: N; highlight: boolean; documents: string[]; tags: string[];
 };
 export type HealthEventInput = Omit<HealthEvent, "id" | "profileId">;
 export type LabResult = { id: number; profileId: number; collectedOn: string; marker: string; value: number; unit: string; refLow: N; refHigh: N; lab: T; notes: T };

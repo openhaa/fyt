@@ -139,8 +139,9 @@ export const api = {
       const summary = await run<D.ImportSummary>(supabase.rpc("import_backup", { p_backup: toDb(backup) }));
       await run(supabase.rpc("import_backup_sleep", { p_backup: toDb(backup) }));
       await run(supabase.rpc("import_backup_recorded", { p_backup: toDb(backup) }));
+      await run(supabase.rpc("import_backup_tags", { p_backup: toDb(backup) }));
       return summary;
-    }, ["profiles", "measurements", "activity", "sleep", "recordedWorkouts", "goals", "workouts", "workout", "fasts", "summary", "mealPlan", "healthItems", "healthEvents", "labResults"]),
+    }, ["profiles", "measurements", "activity", "sleep", "recordedWorkouts", "goals", "workouts", "workout", "workoutHistory", "fasts", "summary", "mealPlan", "healthItems", "healthEvents", "labResults"]),
     deleteAll: mutation(async (_: void) => { await removeAllFiles(); await run(supabase.from("profiles").delete().gt("id", 0)); }, []),
   },
   measurements: {
@@ -162,7 +163,8 @@ export const api = {
     list: query("sleep", recent<D.SleepSession>("sleep_sessions", "started_at", 60)),
   },
   recordedWorkouts: {
-    list: query("recordedWorkouts", recent<D.RecordedWorkout>("recorded_workouts", "started_at", 10)),
+    list: query("recordedWorkouts", recent<D.RecordedWorkout>("recorded_workouts", "started_at", 200)),
+    setTags: mutation(async ({ id, tags }: { id: number; tags: string[] }) => { await run(supabase.from("recorded_workouts").update({ tags }).eq("id", id)); }, ["recordedWorkouts"]),
   },
   goals: {
     latest: query("goals", ({ profileId }: ByProfile) => run<D.Goal | null>(supabase.from("daily_goals").select("*").eq("profile_id", profileId).order("effective_date", { ascending: false }).limit(1).maybeSingle())),
@@ -180,9 +182,11 @@ export const api = {
   },
   workouts: {
     list: query("workouts", listWorkouts),
+    /** Treinos guiados concluídos, com as séries, para comparar. */
+    history: query("workoutHistory", async ({ profileId }: ByProfile) => (await run<NestedWorkout[]>(supabase.from("workout_sessions").select(WORKOUT).eq("profile_id", profileId).eq("status", "completed").order("created_at", { ascending: false }).limit(200))).map(detail)),
     get: query("workout", async ({ sessionId }: { sessionId: number }) => detail(await run<NestedWorkout>(supabase.from("workout_sessions").select(WORKOUT).eq("id", sessionId).single()))),
     create: mutation(({ session, exercises }: { session: D.NewSession; exercises: { exercise: D.NewExercise; sets: D.NewSet[] }[] }) => run<number>(supabase.rpc("create_workout", { p_session: toDb(session), p_exercises: toDb(exercises) })), ["workouts", "summary"]),
-    updateSession: mutation(async ({ sessionId, values }: { sessionId: number; values: Partial<Pick<D.WorkoutSession, "status" | "startedAt" | "finishedAt" | "activeCalories" | "averageHeartRate" | "maxHeartRate" | "xpEarned">> }) => { await run(supabase.from("workout_sessions").update(toDb(values)).eq("id", sessionId)); }, ["workout", "workouts", "summary"]),
+    updateSession: mutation(async ({ sessionId, values }: { sessionId: number; values: Partial<Pick<D.WorkoutSession, "status" | "startedAt" | "finishedAt" | "activeCalories" | "averageHeartRate" | "maxHeartRate" | "xpEarned" | "tags">> }) => { await run(supabase.from("workout_sessions").update(toDb(values)).eq("id", sessionId)); }, ["workout", "workouts", "workoutHistory", "summary"]),
     updateExercise: mutation(async ({ exerciseId, values }: { exerciseId: number; values: Partial<Pick<D.WorkoutExercise, "status" | "painBefore" | "painAfter" | "skipReason" | "skipNotes">> }) => { await run(supabase.from("workout_exercises").update(toDb(values)).eq("id", exerciseId)); }, ["workout", "summary"]),
     updateSet: mutation(async ({ setId, values }: { setId: number; values: Partial<Omit<D.ExerciseSet, "id" | "workoutExerciseId">> }) => { await run(supabase.from("exercise_sets").update(toDb(values)).eq("id", setId)); }, ["workout", "summary"]),
     replaceExercise: mutation((input: { sessionId: number; originalWorkoutExerciseId: number; reason: string; notes: string; replacement: D.NewExercise; sets: D.NewSet[] }) => run<number>(supabase.rpc("replace_exercise", { p_session_id: input.sessionId, p_original_id: input.originalWorkoutExerciseId, p_reason: input.reason, p_notes: input.notes, p_replacement: toDb(input.replacement), p_sets: toDb(input.sets) })), ["workout", "summary"]),

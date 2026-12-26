@@ -1,3 +1,5 @@
+import TagInput from "@/components/TagInput";
+import { useTaggedWorkouts } from "@/components/WorkoutTags";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -54,6 +56,7 @@ function signalRestFinished() {
 export default function WorkoutExecution({ sessionId, onFinish }: { sessionId: number; onFinish: () => void }) {
   const workout = api.workouts.get.useQuery({ sessionId });
   const data = workout.data;
+  const { known } = useTaggedWorkouts();
   const [painBefore, setPainBefore] = useState(0);
   const [weight, setWeight] = useState("");
   const [reps, setReps] = useState("");
@@ -243,7 +246,7 @@ export default function WorkoutExecution({ sessionId, onFinish }: { sessionId: n
   if (workout.error && !data) return <Card><CardContent><p role="alert">{workout.error.message}</p></CardContent></Card>;
   if (!data) return <Card><CardContent className="h-72 animate-pulse bg-muted" /></Card>;
 
-  if (!current) return <Card className="shadow-soft"><CardContent className="flex min-h-80 flex-col items-center justify-center p-8 text-center"><Trophy className="mb-4 h-14 w-14 text-primary" /><h2 className="text-3xl font-extrabold">Treino finalizado</h2><p className="mt-2 text-muted-foreground">{xp} XP conquistados nesta sessão.</p>{allDone && updateSession.isError ? <Button data-workout-finished-action className="mt-6" onClick={finishSession}>Tentar salvar de novo</Button> : <Button data-workout-finished-action className="mt-6" disabled={allDone} onClick={onFinish}>Criar próximo treino</Button>}</CardContent></Card>;
+  if (!current) return <Card className="shadow-soft"><CardContent className="flex min-h-80 flex-col items-center justify-center p-8 text-center"><Trophy className="mb-4 h-14 w-14 text-primary" /><h2 className="text-3xl font-extrabold">Treino finalizado</h2><p className="mt-2 text-muted-foreground">{xp} XP conquistados nesta sessão.</p>{completed > 0 && !allDone && <div className="mt-6 w-full max-w-md text-left"><Label htmlFor="fim-tags" className="mb-2">Como foi este treino? Adicione tags</Label><TagInput id="fim-tags" tags={data.session.tags} known={known} placeholder="Digite e aperte Enter" disabled={updateSession.isPending} onChange={tags => updateSession.mutate({ sessionId, values: { tags } })} /></div>}{allDone && updateSession.isError ? <Button data-workout-finished-action className="mt-6" onClick={finishSession}>Tentar salvar de novo</Button> : <Button data-workout-finished-action className="mt-6" disabled={allDone} onClick={onFinish}>Criar próximo treino</Button>}</CardContent></Card>;
 
   return <div className="space-y-5">
     <Card className="dark border-0 bg-brand-plum text-white shadow-soft">

@@ -12,6 +12,7 @@ import { api } from "@/lib/api";
 import type { HealthItemKind } from "@/lib/types";
 import { localDateKey } from "@shared/dates";
 import { buildSeries, categories, derive, markerInfo, markerKey, markers, parseNumber, type Category, type DatePrecision, type Result } from "@shared/health";
+import { tagCounts } from "@shared/tags";
 import { FlaskConical, Plus, Printer } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -23,12 +24,13 @@ const itemFields = (kind: HealthItemKind): Field[] => [
   { key: "detail", label: kind === "medication" ? "Como toma" : "Detalhes", type: "textarea" },
   ...(kind === "alert" ? [] : [{ key: "since", label: "Desde (opcional)", placeholder: "Ex.: 2019" }]),
 ];
-const eventFields: Field[] = [
+const eventFields = (tags: string[]): Field[] => [
   { key: "title", label: "Título", required: true, maxLength: 200 },
   { key: "category", label: "Tipo", options: categories, half: true },
   { key: "eventDate", label: "Data", type: "date", required: true, half: true },
   { key: "datePrecision", label: "Precisão da data", options: { day: "Dia exato", month: "Só mês e ano", year: "Só o ano" }, half: true },
   { key: "highlight", label: "Mais importante?", options: { no: "Não", yes: "Sim" }, half: true },
+  { key: "tags", label: "Tags", type: "tags", suggestions: tags, placeholder: "Ex.: Ombro, Check-up 2026" },
   { key: "summary", label: "O que foi dito ou encontrado", type: "textarea" },
   { key: "place", label: "Local", half: true }, { key: "professional", label: "Profissional", half: true },
   { key: "cid", label: "CID", half: true, maxLength: 40 }, { key: "daysOff", label: "Dias de afastamento", type: "decimal", half: true },
@@ -77,13 +79,13 @@ export default function Saude() {
     }
     if (editing.type === "event") {
       const { item } = editing;
-      return <FormDialog {...base} title={item ? "Editar registro" : "Novo registro"} description="Consulta, exame, receita, atestado, vacina ou outro fato da sua saúde." fields={eventFields}
-        initial={{ title: item?.title ?? "", category: item?.category ?? "consultation", eventDate: item?.eventDate ?? localDateKey(), datePrecision: item?.datePrecision ?? "day", highlight: item?.highlight ? "yes" : "no", summary: item?.summary ?? "", place: item?.place ?? "", professional: item?.professional ?? "", cid: item?.cid ?? "", daysOff: shown(item?.daysOff), documents: item?.documents.join("\n") ?? "" }}
+      return <FormDialog {...base} title={item ? "Editar registro" : "Novo registro"} description="Consulta, exame, receita, atestado, vacina ou outro fato da sua saúde." fields={eventFields(tagCounts(data.events).map(row => row.tag))}
+        initial={{ title: item?.title ?? "", category: item?.category ?? "consultation", eventDate: item?.eventDate ?? localDateKey(), datePrecision: item?.datePrecision ?? "day", highlight: item?.highlight ? "yes" : "no", summary: item?.summary ?? "", place: item?.place ?? "", professional: item?.professional ?? "", cid: item?.cid ?? "", daysOff: shown(item?.daysOff), documents: item?.documents.join("\n") ?? "", tags: item?.tags.join("\n") ?? "" }}
         onSave={values => {
           const daysOff = parseNumber(values.daysOff);
           if (daysOff !== null && !Number.isInteger(daysOff)) return void toast.error("Informe os dias de afastamento em número inteiro.");
           if (!text(values.title)) return void toast.error("Preencha o título.");
-          saveEvent.mutate({ profileId, id: item?.id ?? null, values: { title: values.title.trim(), category: values.category as Category, eventDate: values.eventDate, datePrecision: values.datePrecision as DatePrecision, highlight: values.highlight === "yes", summary: text(values.summary), place: text(values.place), professional: text(values.professional), cid: text(values.cid), daysOff, documents: values.documents.split("\n").map(name => name.trim()).filter(Boolean) } });
+          saveEvent.mutate({ profileId, id: item?.id ?? null, values: { title: values.title.trim(), category: values.category as Category, eventDate: values.eventDate, datePrecision: values.datePrecision as DatePrecision, highlight: values.highlight === "yes", summary: text(values.summary), place: text(values.place), professional: text(values.professional), cid: text(values.cid), daysOff, documents: values.documents.split("\n").map(name => name.trim()).filter(Boolean), tags: values.tags ? values.tags.split("\n") : [] } });
         }}
         onRemove={item && (() => removeEvent.mutate({ id: item.id }))} />;
     }

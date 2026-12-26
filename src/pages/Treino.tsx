@@ -1,5 +1,7 @@
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import RecordedWorkouts from "@/components/RecordedWorkouts";
+import TagInput from "@/components/TagInput";
+import { CompareTags, GuidedHistory, useTaggedWorkouts } from "@/components/WorkoutTags";
 import WorkoutExecution from "@/components/WorkoutExecution";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,6 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { useProfile } from "@/contexts/ProfileContext";
 import { api } from "@/lib/api";
 import { defaultEquipmentByLocation, equipmentOptions, generateWorkout, type EquipmentKey, type GeneratedWorkout, type WorkoutLocation } from "@shared/workout";
+import { addTag, removeTag } from "@shared/tags";
 import { Activity, AlertTriangle, Building2, Clock3, Dumbbell, Home, Play, ShieldCheck, Waves } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -42,6 +45,8 @@ export default function Treino() {
   const [systolic, setSystolic] = useState("");
   const [diastolic, setDiastolic] = useState("");
   const [fasting, setFasting] = useState(false);
+  const [tags, setTags] = useState<string[]>([]);
+  const tagged = useTaggedWorkouts();
   const [redFlags, setRedFlags] = useState(false);
   const [runningId, setRunningId] = useState<number | null>(null);
   const [preview, setPreview] = useState<GeneratedWorkout | null>(null);
@@ -77,6 +82,7 @@ export default function Treino() {
         shoulderPainLeftBefore: painLeft,
         shoulderPainRightBefore: painRight,
         notes: fasting ? "Treino planejado durante jejum." : null,
+        tags,
       },
       exercises: preview.exercises.map((exercise, position) => ({
         exercise: {
@@ -95,7 +101,7 @@ export default function Treino() {
   useEffect(() => { if (activeSession) setRunningId(activeSession.id); }, [activeSession?.id]);
 
   if (workouts.isLoading) return <div className="page-container"><div className="h-52 animate-pulse rounded-3xl bg-muted" /></div>;
-  if (runningId) return <div className="page-container"><WorkoutExecution key={runningId} sessionId={runningId} onFinish={() => { setRunningId(null); setPreview(null); }} /></div>;
+  if (runningId) return <div className="page-container"><WorkoutExecution key={runningId} sessionId={runningId} onFinish={() => { setRunningId(null); setPreview(null); setTags(fasting ? ["Em jejum"] : []); }} /></div>;
 
   return (
     <div className="page-container space-y-6">
@@ -131,7 +137,8 @@ export default function Treino() {
             <div><div className="mb-3 flex justify-between"><Label>Dor no ombro direito</Label><span className="text-sm font-bold">{painRight}/10</span></div><Slider aria-label="Dor no ombro direito" aria-valuetext={`${painRight} de 10`} value={[painRight]} onValueChange={value => setPainRight(value[0] ?? 0)} max={10} step={1} /></div>
 
             <div className="grid grid-cols-3 gap-3"><div><Label htmlFor="glucose">Glicemia</Label><Input id="glucose" inputMode="decimal" value={glucose} onChange={event => setGlucose(event.target.value)} placeholder="mg/dL" /></div><div><Label htmlFor="sys">Pressão sist.</Label><Input id="sys" inputMode="numeric" value={systolic} onChange={event => setSystolic(event.target.value)} placeholder="mmHg" /></div><div><Label htmlFor="dia">Pressão diast.</Label><Input id="dia" inputMode="numeric" value={diastolic} onChange={event => setDiastolic(event.target.value)} placeholder="mmHg" /></div></div>
-            <div className="flex items-center justify-between rounded-xl border p-3"><div><p className="text-sm font-semibold">Estou em jejum</p><p className="text-xs text-muted-foreground">A intensidade será mantida moderada.</p></div><Switch aria-label="Estou em jejum durante este treino" checked={fasting} onCheckedChange={setFasting} /></div>
+            <div className="flex items-center justify-between rounded-xl border p-3"><div><p className="text-sm font-semibold">Estou em jejum</p><p className="text-xs text-muted-foreground">A intensidade será mantida moderada.</p></div><Switch aria-label="Estou em jejum durante este treino" checked={fasting} onCheckedChange={value => { setFasting(value); setTags(current => value ? addTag(current, "Em jejum", tagged.known) : removeTag(current, "Em jejum")); }} /></div>
+            <div><Label htmlFor="novo-treino-tags">Tags do treino (opcional)</Label><p className="mb-2 text-xs text-muted-foreground">Servem só para comparar depois. Não mudam o plano.</p><TagInput id="novo-treino-tags" tags={tags} known={tagged.known} placeholder="Digite e aperte Enter" onChange={setTags} /></div>
             <label className="flex items-start gap-3 rounded-xl border border-destructive/25 bg-destructive/5 p-3"><Checkbox checked={redFlags} onCheckedChange={value => setRedFlags(value === true)} /><span className="text-sm"><strong>Tenho algum sintoma de alerta agora</strong><br /><span className="text-muted-foreground">Dor no peito, tontura, fraqueza súbita, alteração visual, palpitação persistente ou falta de ar incomum.</span></span></label>
             <Button className="w-full" size="lg" onClick={buildWorkout}><ShieldCheck className="h-4 w-4" /> Criar treino seguro</Button>
           </CardContent>
@@ -144,7 +151,9 @@ export default function Treino() {
           </>}
         </div>
       </div>
-      <RecordedWorkouts />
+      <CompareTags workouts={tagged.workouts} used={tagged.used} />
+      <GuidedHistory workouts={tagged.workouts} known={tagged.known} />
+      <RecordedWorkouts known={tagged.known} />
     </div>
   );
 }
