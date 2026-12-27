@@ -22,13 +22,15 @@ function Evolution({ series, target, data, onEdit }: { series: Series; target: n
   const chart = points.map(item => ({ at: time(item.collectedOn), value: item.value, ref: refText(item.refLow, item.refHigh) }));
   const values = [...points.map(item => item.value), ...[latest.refLow, latest.refHigh, target].filter(item => item !== null)];
   const ticks = niceTicks(values), min = ticks[0], max = ticks[ticks.length - 1];
+  const start = data.treatmentStart, dated = start !== null && start >= chart[0].at;
   const hasRef = latest.refLow !== null || latest.refHigh !== null;
   return <Card className="min-w-0 shadow-soft"><CardHeader><div className="flex flex-wrap items-start justify-between gap-3"><div><CardTitle>{marker.label}</CardTitle><p className="mt-2 max-w-xl text-sm text-muted-foreground">{marker.about}</p></div><div className="sm:text-right"><p className="text-3xl font-extrabold">{formatValue(latest.value)} <span className="text-sm font-medium text-muted-foreground">{latest.unit}</span></p><StatusBadge status={series.status} /></div></div></CardHeader>
     <CardContent><div className="h-72">{points.length > 1 ? <ResponsiveContainer width="100%" height="100%"><LineChart data={chart} margin={{ top: 16, right: 16, left: -8, bottom: 0 }}>
       <CartesianGrid vertical={false} opacity={0.15} />
       {hasRef && <ReferenceArea y1={latest.refLow ?? min} y2={latest.refHigh ?? max} fill="var(--chart-5)" fillOpacity={0.12} />}
       {target !== null && <ReferenceLine y={target} stroke="var(--highlight)" strokeDasharray="4 4" label={{ value: `meta ${formatValue(target)}`, position: "insideBottomLeft", fill: "var(--highlight)", fontSize: 11 }} />}
-      <XAxis dataKey="at" type="number" scale="time" domain={["dataMin", "dataMax"]} {...axis} tickFormatter={(value: number) => String(new Date(value).getFullYear())} ticks={[...new Map(chart.map(item => [new Date(item.at).getFullYear(), item.at])).values()]} minTickGap={16} />
+      {dated && <ReferenceLine x={start} stroke="var(--muted-foreground)" strokeDasharray="4 4" label={{ value: "início do tratamento", position: "insideTopRight", fill: "var(--muted-foreground)", fontSize: 11 }} />}
+      <XAxis dataKey="at" type="number" scale="time" domain={["dataMin", dated ? Math.max(start, chart[chart.length - 1].at) : "dataMax"]} {...axis} tickFormatter={(value: number) => String(new Date(value).getFullYear())} ticks={[...new Map(chart.map(item => [new Date(item.at).getFullYear(), item.at])).values()]} minTickGap={16} />
       <YAxis {...axis} width={52} domain={[min, max]} ticks={ticks} tickFormatter={(value: number) => value.toLocaleString("pt-BR")} />
       <Tooltip {...tooltipStyle} labelFormatter={(value: number) => day(value)} formatter={(value: number, _: string, entry: { payload?: { ref: string } }) => [`${formatValue(value)} ${latest.unit} (referência ${entry.payload?.ref})`, marker.label]} />
       <Line dataKey="value" stroke="var(--chart-1)" strokeWidth={2} dot={{ r: 4, fill: "var(--chart-1)", stroke: "var(--card)", strokeWidth: 2 }} activeDot={{ r: 6 }} isAnimationActive={false} />

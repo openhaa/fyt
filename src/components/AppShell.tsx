@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAuth } from "@/contexts/AuthContext";
 import { useProfile } from "@/contexts/ProfileContext";
 import { api } from "@/lib/api";
-import { Activity, ChefHat, Gauge, HeartPulse, LayoutDashboard, LogOut, Menu, Plus, Scale, Settings, TimerReset, Zap } from "lucide-react";
+import { Activity, ChefHat, Gauge, HeartPulse, LayoutDashboard, LogOut, Menu, Plus, Scale, Settings, Syringe, TimerReset, Zap } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Link, useLocation } from "wouter";
@@ -17,6 +17,7 @@ const navigation = [
   { label: "Treino", path: "/treino", icon: Zap },
   { label: "Jejum", path: "/jejum", icon: TimerReset },
   { label: "Corpo", path: "/corpo", icon: Scale },
+  { label: "Tratamento", path: "/tratamento", icon: Syringe },
   { label: "Histórico de saúde", path: "/saude", icon: HeartPulse },
   { label: "Atividade", path: "/atividade", icon: Activity },
   { label: "Metas", path: "/metas", icon: Gauge },

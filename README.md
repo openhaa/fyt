@@ -9,9 +9,10 @@ Aplicativo web instalável (iPhone, Android e computador). As telas ficam no Git
 | Pasta | Conteúdo |
 | --- | --- |
 | `src/` | Telas, login e acesso aos dados (`src/lib/api.ts`) |
-| `shared/` | Regras de treino, jejum, metas, saúde e importação, com testes |
+| `shared/` | Regras de treino, jejum, metas, saúde, tratamento e importação, com testes |
 | `supabase/migrations/` | Tabelas, regras de acesso e funções do banco |
 | `supabase/tests/` | Testes das regras de acesso, em um Postgres temporário |
+| `supabase/functions/` | Função `lembretes`, que envia o aviso do dia da aplicação |
 | `tools/` | Ferramenta para trazer o histórico do site antigo |
 
 ## Desenvolvimento
@@ -38,3 +39,12 @@ pnpm test:db    # requer PostgreSQL 15 ou mais novo instalado
 3. Em URL Configuration, usar `https://fyt.ynfra.pro` como Site URL e Redirect URL.
 4. Os PDFs do histórico de saúde ficam no bucket privado `saude`, criado pela migração. O backup diário do banco não os inclui.
 5. Convidar cada pessoa em Authentication > Users > Invite user.
+
+## Lembrete da aplicação
+
+O aviso chega com o aplicativo fechado. No iPhone, só funciona com o fyt instalado na Tela de Início (iOS 16.4 ou mais novo).
+
+1. Gerar um par de chaves com `npx web-push generate-vapid-keys` e um segredo com `openssl rand -hex 32`.
+2. Guardar em Edge Functions > Secrets: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e `LEMBRETES_SEGREDO`.
+3. Publicar `supabase/functions/lembretes` sem verificação de JWT: a própria função confere o segredo.
+4. Guardar no Vault `lembretes_url` (endereço da função) e `lembretes_segredo` (o mesmo valor do passo 1), e rodar `supabase/lembretes.sql`.

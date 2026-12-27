@@ -6,7 +6,7 @@ import { ArrowDown, ArrowUp, Check, FileText, Minus } from "lucide-react";
 import { toast } from "sonner";
 
 export type Editing = { type: "item"; item?: HealthItem; kind: HealthItemKind } | { type: "event"; item?: HealthEvent } | { type: "result"; item?: LabResult; marker?: string };
-export type HealthData = { profileId: number; items: HealthItem[]; events: HealthEvent[]; results: LabResult[]; series: Series[]; files: string[] };
+export type HealthData = { profileId: number; items: HealthItem[]; events: HealthEvent[]; results: LabResult[]; series: Series[]; files: string[]; treatmentStart: number | null };
 export type Edit = (editing: Editing) => void;
 
 /** A cor nunca vem sozinha: o ícone e o texto dizem a mesma coisa. */
