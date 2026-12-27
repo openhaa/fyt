@@ -43,6 +43,28 @@ select pg_temp.ok('A vê o próprio documento', (select count(*) = 1 from storag
 select pg_temp.fails('resultado repetido no mesmo dia', format('insert into public.lab_results (profile_id, collected_on, marker, value) values (%s, ''2026-01-10'', ''glicose'', 91)', :pa));
 select pg_temp.fails('treino sem exercícios', format('select public.create_workout(''{"profile_id":%s,"title":"t","location":"home"}'', ''[]'')', :pa));
 
+-- Tratamento: estoque ligado às aplicações, lembrete e aparelhos.
+insert into public.medication_stock (profile_id, medication, dose_mg, quantity) values (:pa, 'Teste', 5, 4) returning id as sa \gset
+insert into public.treatment_plans (profile_id, medication, reminder_on) values (:pa, 'Teste', true);
+-- Aplicação em 10/01/2026, às 20:00 em Brasília (já é dia 10, 23:00, em UTC). A próxima é no dia 17.
+insert into public.dose_logs (profile_id, stock_id, taken_at, medication, dose_mg, site) values (:pa, :sa, extract(epoch from timestamptz '2026-01-10T20:00:00-03:00') * 1000, 'Teste', 5, 'abdomen_left');
+insert into public.symptom_logs (profile_id, recorded_at, symptom, intensity) values (:pa, 1, 'nausea', 2);
+insert into public.push_subscriptions (endpoint, p256dh, auth) values ('https://web.push.apple.com/abc', 'k', 'a');
+select pg_temp.fails('aparelho com endereço de outro site', 'insert into public.push_subscriptions (endpoint, p256dh, auth) values (''https://exemplo.com/push.apple.com/'', ''k'', ''a'')');
+select pg_temp.fails('aparelho com endereço parecido', 'insert into public.push_subscriptions (endpoint, p256dh, auth) values (''https://xpush.apple.com.exemplo.com/a'', ''k'', ''a'')');
+select pg_temp.fails('sintoma com intensidade inválida', format('insert into public.symptom_logs (profile_id, recorded_at, symptom, intensity) values (%s, 2, ''nausea'', 4)', :pa));
+select pg_temp.fails('usuário não lista lembretes', 'select * from public.due_dose_reminders()');
+reset role; set role service_role;
+create function pg_temp.due(p_at text) returns bigint language sql as $$ select count(*) from public.due_dose_reminders(p_at::timestamptz) $$;
+select pg_temp.ok('sem lembrete antes do dia', pg_temp.due('2026-01-16T23:30:00-03:00') = 0);
+select pg_temp.ok('sem lembrete antes da hora', pg_temp.due('2026-01-17T08:59:00-03:00') = 0);
+select pg_temp.ok('lembrete no dia e na hora', (select body = 'hoje é dia da aplicação.' and local_day = '2026-01-17' from public.due_dose_reminders('2026-01-17T09:00:00-03:00')));
+select pg_temp.ok('lembrete de atraso', (select body like 'a aplicação está atrasada%' from public.due_dose_reminders('2026-01-21T09:00:00-03:00')));
+select pg_temp.ok('para de avisar depois de 4 dias', pg_temp.due('2026-01-22T09:00:00-03:00') = 0);
+update public.treatment_plans set last_reminded_on = '2026-01-17';
+select pg_temp.ok('um aviso por dia', pg_temp.due('2026-01-17T10:00:00-03:00') = 0 and pg_temp.due('2026-01-18T10:00:00-03:00') = 1);
+reset role; set role authenticated;
+
 -- Cópia diária do Apple Saúde: só a rotina executa, e repetir não duplica.
 select pg_temp.fails('usuário não executa a cópia', format('select public.sync_apple_health(%s, ''[]'', ''[]'')', :pa));
 select pg_temp.fails('usuário não executa a cópia de treinos', format('select public.sync_apple_workouts(%s, ''[]'')', :pa));
@@ -76,6 +98,9 @@ select id as pb from public.profiles \gset
 select pg_temp.ok('B vê só o próprio perfil', (select array_agg(name) = array['Pessoa B'] from public.profiles));
 select pg_temp.ok('B não vê dados de A', not exists (select 1 from public.body_measurements) and not exists (select 1 from public.sleep_sessions) and not exists (select 1 from public.recorded_workouts) and not exists (select 1 from public.workout_sessions) and not exists (select 1 from public.workout_exercises) and not exists (select 1 from public.exercise_sets) and not exists (select 1 from public.fasting_sessions) and not exists (select 1 from public.exercise_substitutions));
 select pg_temp.ok('B não vê a saúde nem os documentos de A', not exists (select 1 from public.lab_results) and not exists (select 1 from public.health_items) and not exists (select 1 from public.health_events) and not exists (select 1 from storage.objects));
+select pg_temp.ok('B não vê o tratamento de A', not exists (select 1 from public.treatment_plans) and not exists (select 1 from public.dose_logs) and not exists (select 1 from public.medication_stock) and not exists (select 1 from public.symptom_logs) and not exists (select 1 from public.push_subscriptions));
+select pg_temp.fails('B não grava aplicação no perfil de A', format('insert into public.dose_logs (profile_id, taken_at, medication, dose_mg) values (%s, 9, ''x'', 1)', :pa));
+select pg_temp.fails('B não usa o estoque de A', format('insert into public.dose_logs (profile_id, stock_id, taken_at, medication, dose_mg) values (%s, %s, 9, ''x'', 1)', :pb, :sa));
 select pg_temp.fails('B não grava exame no perfil de A', format('insert into public.lab_results (profile_id, collected_on, marker, value) values (%s, ''2026-01-11'', ''glicose'', 1)', :pa));
 select pg_temp.fails('B não importa saúde no perfil de A', format('select public.import_health(%s, ''{"items":[{"kind":"allergy","title":"x"}]}'')', :pa));
 select pg_temp.fails('B não envia arquivo para a pasta de A', 'insert into storage.objects (bucket_id, name) values (''saude'', ''00000000-0000-0000-0000-00000000000a/1/x.pdf'')');
@@ -118,10 +143,16 @@ select public.import_backup(:'v5'); select public.import_backup_recorded(:'v5');
 select pg_temp.ok('importa tags uma vez só', public.import_backup_tags(:'v5') = 3 and public.import_backup_tags(:'v5') = 0);
 select pg_temp.ok('tags importadas nos registros certos', (select tags = array['Check-up 2026', 'Ombro'] from public.health_events) and (select tags = array['Cansado'] from public.workout_sessions where title = 'Novo') and (select tags = array['Viagem'] from public.recorded_workouts));
 select pg_temp.ok('backup antigo, sem tags, é aceito', public.import_backup_tags(:'v4') = 0);
+\set v6 '{"version":3,"profiles":[{"profile":{"name":"Outra"},"treatment":{"plan":{"medication":"Teste","interval_days":7,"reminder_on":true,"reminder_time":"08:00:00","time_zone":"America/Sao_Paulo"},"stock":[{"id":90,"medication":"Teste","dose_mg":5,"quantity":4,"created_at":"2026-01-01T00:00:00Z"}],"doses":[{"stock_id":90,"taken_at":5,"medication":"Teste","dose_mg":5,"site":"thigh_left"},{"stock_id":null,"taken_at":6,"medication":"Teste","dose_mg":2.5}],"symptoms":[{"recorded_at":5,"symptom":"nausea","intensity":1}]}}]}'
+select pg_temp.ok('importa o tratamento uma vez só', public.import_backup_treatment(:'v6') = 5 and public.import_backup_treatment(:'v6') = 0);
+select pg_temp.ok('aplicação importada continua ligada ao estoque, e o lembrete volta desligado', (select count(*) = 1 from public.dose_logs d join public.medication_stock m on m.id = d.stock_id where d.taken_at = 5) and (select not reminder_on from public.treatment_plans));
+select pg_temp.ok('backup antigo, sem tratamento, é aceito', public.import_backup_treatment(:'v4') = 0);
+delete from public.medication_stock;
+select pg_temp.ok('apagar o estoque não apaga as aplicações', (select count(*) = 2 and bool_and(stock_id is null) from public.dose_logs));
 select pg_temp.fails('tags demais', 'update public.health_events set tags = array_fill(''x''::text, array[21])');
 select pg_temp.fails('arquivo inválido', 'select public.import_backup(''{}'')');
 delete from public.profiles;
-select pg_temp.ok('excluir perfis apaga o histórico', not exists (select 1 from public.workout_sessions) and not exists (select 1 from public.exercise_sets) and not exists (select 1 from public.lab_results) and not exists (select 1 from public.health_events) and not exists (select 1 from public.health_items));
+select pg_temp.ok('excluir perfis apaga o histórico', not exists (select 1 from public.workout_sessions) and not exists (select 1 from public.exercise_sets) and not exists (select 1 from public.lab_results) and not exists (select 1 from public.health_events) and not exists (select 1 from public.health_items) and not exists (select 1 from public.dose_logs) and not exists (select 1 from public.symptom_logs));
 
 set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000a"}';
 select pg_temp.ok('dados de A continuam intactos', (select count(*) = 1 from public.body_measurements) and (select count(*) = 2 from public.workout_exercises) and (select count(*) = 1 from public.lab_results));

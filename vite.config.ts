@@ -27,7 +27,7 @@ export default defineConfig(({ command, mode }) => {
           ],
         },
         // Só os arquivos do aplicativo ficam guardados no aparelho. Respostas do banco nunca entram no cache.
-        workbox: { globPatterns: ["**/*.{js,css,html,woff2,webp,png}"], navigateFallback: "/index.html" },
+        workbox: { globPatterns: ["**/*.{js,css,html,woff2,webp,png}"], navigateFallback: "/index.html", importScripts: ["/avisos.js"] },
       }),
     ],
     resolve: { alias: { "@": path.resolve(root, "src"), "@shared": path.resolve(root, "shared") } },

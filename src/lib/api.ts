@@ -72,15 +72,15 @@ const recent = <T>(table: string, column: string, fallback: number) => ({ profil
 const listWorkouts = recent<D.WorkoutSession>("workout_sessions", "created_at", 30);
 const listActivity = recent<D.ActivityLog>("activity_logs", "recorded_at", 30);
 
-/** Lista completa de uma tabela de saúde do perfil, da mais recente para a mais antiga. */
+/** Lista completa de uma tabela do perfil, da mais recente para a mais antiga. */
 const health = <T>(table: string, column: string) => ({ profileId }: ByProfile) =>
   all<T>((start, end) => supabase.from(table).select("*").eq("profile_id", profileId).order(column, { ascending: false }).order("id").range(start, end));
-/** Incluir, alterar e excluir seguem o mesmo caminho nas três tabelas de saúde. */
-const healthWrites = <I extends object>(table: string, name: string) => ({
+/** Incluir, alterar e excluir seguem o mesmo caminho nas tabelas de saúde e de tratamento. */
+const healthWrites = <I extends object>(table: string, name: string, alsoOnRemove: string[] = []) => ({
   save: mutation(async ({ profileId, id, values }: { profileId: number; id: number | null; values: Partial<I> }) => {
     await run(id ? supabase.from(table).update(toDb(values)).eq("id", id) : supabase.from(table).insert(toDb({ profileId, ...values })));
   }, [name]),
-  remove: mutation(async ({ id }: { id: number }) => { await run(supabase.from(table).delete().eq("id", id)); }, [name]),
+  remove: mutation(async ({ id }: { id: number }) => { await run(supabase.from(table).delete().eq("id", id)); }, [name, ...alsoOnRemove]),
 });
 
 /** Documentos ficam na pasta <usuário>/<perfil> de uma área privada; as regras do banco só abrem a pasta do dono. */
@@ -125,6 +125,7 @@ async function exportAll() {
       achievements: await from("achievements", profile.id),
       mealPlan: (await from("meal_plans", profile.id))[0] ?? null,
       health: { items: await from("health_items", profile.id), events: await from("health_events", profile.id), results: await from("lab_results", profile.id) },
+      treatment: { plan: (await from("treatment_plans", profile.id))[0] ?? null, stock: await from("medication_stock", profile.id), doses: await from("dose_logs", profile.id), symptoms: await from("symptom_logs", profile.id) },
     }))),
   };
 }
@@ -140,8 +141,9 @@ export const api = {
       await run(supabase.rpc("import_backup_sleep", { p_backup: toDb(backup) }));
       await run(supabase.rpc("import_backup_recorded", { p_backup: toDb(backup) }));
       await run(supabase.rpc("import_backup_tags", { p_backup: toDb(backup) }));
+      await run(supabase.rpc("import_backup_treatment", { p_backup: toDb(backup) }));
       return summary;
-    }, ["profiles", "measurements", "activity", "sleep", "recordedWorkouts", "goals", "workouts", "workout", "workoutHistory", "fasts", "summary", "mealPlan", "healthItems", "healthEvents", "labResults"]),
+    }, ["treatmentPlan", "stock", "doses", "symptoms", "profiles", "measurements", "activity", "sleep", "recordedWorkouts", "goals", "workouts", "workout", "workoutHistory", "fasts", "summary", "mealPlan", "healthItems", "healthEvents", "labResults"]),
     deleteAll: mutation(async (_: void) => { await removeAllFiles(); await run(supabase.from("profiles").delete().gt("id", 0)); }, []),
   },
   measurements: {
@@ -201,6 +203,21 @@ export const api = {
     get: query("mealPlan", ({ profileId }: ByProfile) => run<D.SavedMealPlan | null>(supabase.from("meal_plans").select("*").eq("profile_id", profileId).maybeSingle())),
     save: mutation(async (input: { profileId: number; title: string; plan: MealPlan }) => { await run(supabase.from("meal_plans").upsert(toDb(input), { onConflict: "profile_id" })); }, ["mealPlan"]),
     remove: mutation(async ({ profileId }: ByProfile) => { await run(supabase.from("meal_plans").delete().eq("profile_id", profileId)); }, ["mealPlan"]),
+  },
+  treatment: {
+    plan: {
+      get: query("treatmentPlan", ({ profileId }: ByProfile) => run<D.TreatmentPlan | null>(supabase.from("treatment_plans").select("*").eq("profile_id", profileId).maybeSingle())),
+      save: mutation(async ({ profileId, values }: { profileId: number; values: D.TreatmentPlanInput }) => { await run(supabase.from("treatment_plans").upsert(toDb({ profileId, ...values }), { onConflict: "profile_id" })); }, ["treatmentPlan"]),
+    },
+    doses: { list: query("doses", health<D.DoseLog>("dose_logs", "taken_at")), ...healthWrites<D.DoseInput>("dose_logs", "doses") },
+    symptoms: { list: query("symptoms", health<D.SymptomLog>("symptom_logs", "recorded_at")), ...healthWrites<D.SymptomLogInput>("symptom_logs", "symptoms") },
+    stock: { list: query("stock", health<D.StockEntry>("medication_stock", "created_at")), ...healthWrites<D.StockInput>("medication_stock", "stock", ["doses"]) },
+  },
+  push: {
+    /** Chave pública dos avisos. Fica na função do servidor, para o código não depender dela. */
+    key: async () => (await run<{ publicKey: string }>(supabase.functions.invoke("lembretes", { method: "GET" }))).publicKey,
+    save: async (device: { endpoint: string; p256dh: string; auth: string }) => { await run(supabase.from("push_subscriptions").upsert(device, { onConflict: "user_id,endpoint" })); },
+    remove: async (endpoint: string) => { await run(supabase.from("push_subscriptions").delete().eq("endpoint", endpoint)); },
   },
   health: {
     items: { list: query("healthItems", health<D.HealthItem>("health_items", "created_at")), ...healthWrites<D.HealthItemInput & { done: boolean }>("health_items", "healthItems") },

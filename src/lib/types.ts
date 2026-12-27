@@ -2,6 +2,7 @@ import type { FastingGoal, FastingProtocol } from "@shared/fasting";
 import type { MetricType, WorkoutLocation } from "@shared/workout";
 import type { MealPlan } from "@shared/mealPlan";
 import type { Category, DatePrecision } from "@shared/health";
+import type { Intensity, Site, Symptom } from "@shared/treatment";
 
 type N = number | null;
 type T = string | null;
@@ -90,3 +91,15 @@ export type HealthEvent = {
 export type HealthEventInput = Omit<HealthEvent, "id" | "profileId">;
 export type LabResult = { id: number; profileId: number; collectedOn: string; marker: string; value: number; unit: string; refLow: N; refHigh: N; lab: T; notes: T };
 export type LabResultInput = Omit<LabResult, "id" | "profileId">;
+
+export type TreatmentPlan = {
+  id: number; profileId: number; medication: string; intervalDays: number; nextDoseMg: N; nextDoseFrom: T; notes: T;
+  reminderOn: boolean; reminderTime: string; timeZone: string;
+};
+export type TreatmentPlanInput = Omit<TreatmentPlan, "id" | "profileId">;
+export type StockEntry = { id: number; profileId: number; medication: string; doseMg: number; volumeMl: N; split: boolean; quantity: number; lot: T; expiresOn: T; outOfFridgeOn: T; notes: T };
+export type StockInput = Omit<StockEntry, "id" | "profileId">;
+export type DoseLog = { id: number; profileId: number; stockId: N; takenAt: number; medication: string; doseMg: number; site: Site | null; notes: T };
+export type DoseInput = Omit<DoseLog, "id" | "profileId">;
+export type SymptomLog = { id: number; profileId: number; recordedAt: number; symptom: Symptom; intensity: Intensity; notes: T };
+export type SymptomLogInput = Omit<SymptomLog, "id" | "profileId">;

@@ -1,3 +1,4 @@
+import { disablePush } from "@/lib/push";
 import { needsPassword, supabase } from "@/lib/supabase";
 import type { User } from "@supabase/supabase-js";
 import { useQueryClient } from "@tanstack/react-query";
@@ -29,7 +30,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<AuthValue>(() => ({
     user, loading, mustSetPassword,
     passwordSaved: () => setMustSetPassword(false),
-    signOut: async () => { await supabase.auth.signOut({ scope: "local" }); },
+    signOut: async () => { await disablePush().catch(() => undefined); await supabase.auth.signOut({ scope: "local" }); },
   }), [user, loading, mustSetPassword]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

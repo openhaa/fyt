@@ -9,7 +9,7 @@ import { Trash2 } from "lucide-react";
 import { useState } from "react";
 
 export type Field = {
-  key: string; label: string; type?: "text" | "date" | "decimal" | "textarea" | "tags"; required?: boolean; half?: boolean; placeholder?: string;
+  key: string; label: string; type?: "text" | "date" | "datetime-local" | "time" | "decimal" | "textarea" | "tags"; required?: boolean; half?: boolean; placeholder?: string;
   options?: Record<string, string>; suggestions?: string[]; maxLength?: number;
 };
 export type Values = Record<string, string>;
@@ -18,7 +18,7 @@ type Props = {
   onSave: (values: Values) => void; onRemove?: () => void; onFieldChange?: (key: string, value: string, values: Values) => Values;
 };
 
-/** Formulário único para as fichas, os eventos e os resultados do histórico de saúde. */
+/** Formulário único do histórico de saúde e do tratamento. */
 export default function FormDialog({ title, description, fields, initial, saving, onClose, onSave, onRemove, onFieldChange }: Props) {
   const [values, setValues] = useState(initial);
   const change = (key: string, value: string) => setValues(current => {
@@ -36,7 +36,7 @@ export default function FormDialog({ title, description, fields, initial, saving
           {field.options ? <Select value={value} onValueChange={next => change(field.key, next)}><SelectTrigger id={id} className="w-full"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(field.options).map(([key, label]) => <SelectItem key={key} value={key}>{label}</SelectItem>)}</SelectContent></Select>
             : field.type === "tags" ? <TagInput id={id} tags={value ? value.split("\n") : []} known={field.suggestions ?? []} placeholder={field.placeholder} onChange={tags => change(field.key, tags.join("\n"))} />
             : field.type === "textarea" ? <Textarea {...common} rows={4} onChange={event => change(field.key, event.target.value)} />
-            : <Input {...common} type={field.type === "date" ? "date" : "text"} inputMode={field.type === "decimal" ? "decimal" : undefined} list={field.suggestions && `${id}-lista`} autoComplete="off" onChange={event => change(field.key, event.target.value)} />}
+            : <Input {...common} type={field.type === "date" || field.type === "datetime-local" || field.type === "time" ? field.type : "text"} inputMode={field.type === "decimal" ? "decimal" : undefined} list={field.suggestions && `${id}-lista`} autoComplete="off" onChange={event => change(field.key, event.target.value)} />}
           {field.suggestions && field.type !== "tags" && <datalist id={`${id}-lista`}>{field.suggestions.map(item => <option key={item} value={item} />)}</datalist>}
         </div>;
       })}

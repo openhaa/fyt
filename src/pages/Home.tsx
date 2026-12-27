@@ -5,9 +5,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { useProfile } from "@/contexts/ProfileContext";
 import { api } from "@/lib/api";
-import { Activity, ArrowRight, Bell, ChefHat, Zap, Flame, HeartPulse, Scale, ShieldAlert, TimerReset } from "lucide-react";
+import { Activity, ArrowRight, Bell, ChefHat, Zap, Flame, HeartPulse, Scale, ShieldAlert, Syringe, TimerReset } from "lucide-react";
 import { enableNotifications, notificationsOn, notificationsSupported, notify } from "@/lib/notify";
+import { dueText, weekday } from "@/components/tratamento/shared";
 import { localDateKey } from "@shared/dates";
+import { nextDose } from "@shared/treatment";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Link } from "wouter";
@@ -23,6 +25,9 @@ export default function Home() {
   const activity = api.activity.list.useQuery({ ...base, limit: 30 }, { enabled: !!activeProfile });
   const goal = api.goals.latest.useQuery(base, { enabled: !!activeProfile });
   const dashboard = api.dashboard.summary.useQuery(base, { enabled: !!activeProfile });
+  const doses = api.treatment.doses.list.useQuery(base, { enabled: !!activeProfile });
+  const plan = api.treatment.plan.get.useQuery(base, { enabled: !!activeProfile });
+  const next = plan.isLoading ? null : nextDose(doses.data ?? [], plan.data?.intervalDays ?? 7, Date.now());
   const [notificationsEnabled, setNotificationsEnabled] = useState(notificationsOn);
 
   const completedWorkouts = workouts.data?.filter(item => item.status === "completed").length ?? 0;
@@ -111,6 +116,8 @@ export default function Home() {
         <img src="/brand/fyt-emblema.webp" alt="" className="absolute right-8 top-1/2 hidden h-64 w-auto -translate-y-1/2 lg:block" />
       </section>
 
+      {next && <Link href="/tratamento" className={`flex items-center gap-4 rounded-2xl border p-4 transition hover:border-primary ${next.daysLeft <= 0 ? "border-brand-yellow bg-brand-yellow/10" : "bg-card"}`}><Syringe aria-hidden className="h-6 w-6 shrink-0 text-highlight" /><span className="min-w-0 flex-1"><span className="block font-bold">{dueText(next)}</span><span className="block text-sm text-muted-foreground">{next.late ? "Veja o que fazer antes de aplicar." : weekday(next.dueAt)}</span></span><ArrowRight aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" /></Link>}
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard icon={Flame} label="Movimento hoje" value={`${Math.round(todayActivity?.activeCalories ?? 0)} kcal`} helper={`Meta ${moveGoal} kcal`} progress={moveProgress} color="yellow" />
         <MetricCard icon={Zap} label="Treinos recentes" value={`${completedWorkouts}`} helper="concluídos no histórico" color="violet" />
@@ -138,7 +145,7 @@ export default function Home() {
         </Card>
       </div>
       <div className="grid gap-6 xl:grid-cols-[0.75fr_1.25fr]">
-        <Card className="shadow-soft"><CardHeader><div className="flex items-center justify-between"><div><p className="eyebrow">Lembretes internos</p><CardTitle className="text-2xl">Não deixe o registro escapar</CardTitle></div><Bell className="h-6 w-6 text-primary" /></div></CardHeader><CardContent className="space-y-3">{reminders.length ? reminders.map(item => <Alert key={item.title}><Bell className="h-4 w-4" /><AlertTitle>{item.title}</AlertTitle><AlertDescription>{item.description} <Link className="font-semibold text-primary" href={item.href}>Abrir</Link></AlertDescription></Alert>) : <p className="rounded-2xl bg-primary/7 p-4 text-sm">Tudo registrado por enquanto. Continue com consistência.</p>}{notificationsSupported() && <Button variant="outline" className="w-full" onClick={turnOnNotifications} disabled={notificationsEnabled}><Bell className="h-4 w-4" /> {notificationsEnabled ? "Alertas deste dispositivo ativados" : "Ativar alertas neste dispositivo"}</Button>}<p className="text-xs leading-relaxed text-muted-foreground">Os lembretes internos aparecem quando o aplicativo é aberto. Alertas do navegador dependem da permissão e não funcionam como serviço em segundo plano.</p></CardContent></Card>
+        <Card className="shadow-soft"><CardHeader><div className="flex items-center justify-between"><div><p className="eyebrow">Lembretes internos</p><CardTitle className="text-2xl">Não deixe o registro escapar</CardTitle></div><Bell className="h-6 w-6 text-primary" /></div></CardHeader><CardContent className="space-y-3">{reminders.length ? reminders.map(item => <Alert key={item.title}><Bell className="h-4 w-4" /><AlertTitle>{item.title}</AlertTitle><AlertDescription>{item.description} <Link className="font-semibold text-primary" href={item.href}>Abrir</Link></AlertDescription></Alert>) : <p className="rounded-2xl bg-primary/7 p-4 text-sm">Tudo registrado por enquanto. Continue com consistência.</p>}{notificationsSupported() && <Button variant="outline" className="w-full" onClick={turnOnNotifications} disabled={notificationsEnabled}><Bell className="h-4 w-4" /> {notificationsEnabled ? "Alertas deste dispositivo ativados" : "Ativar alertas neste dispositivo"}</Button>}<p className="text-xs leading-relaxed text-muted-foreground">Os lembretes internos aparecem quando o aplicativo é aberto. Com o app fechado, só o lembrete da aplicação chega, e ele é ligado na tela Tratamento.</p></CardContent></Card>
         <Card className="shadow-soft"><CardHeader><CardTitle className="text-2xl">Tendência do peso</CardTitle></CardHeader><CardContent className="h-[300px]">{weightChart.length>= 2 ? <ResponsiveContainer width="100%" height="100%"><LineChart data={weightChart}><XAxis dataKey="date" {...axis} /><YAxis domain={["dataMin - 2", "dataMax + 2"]} tickFormatter={(value: number) => String(Math.round(value))} {...axis} /><Tooltip {...tooltipStyle} /><Line type="monotone" dataKey="peso" stroke="var(--chart-1)" strokeWidth={3} dot={false} /></LineChart></ResponsiveContainer> : <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Registre ao menos duas medições para visualizar a evolução.</div>}</CardContent></Card>
       </div>
       <div className="grid gap-6 xl:grid-cols-2">

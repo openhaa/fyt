@@ -50,6 +50,7 @@ export default function Saude() {
   const items = api.health.items.list.useQuery({ profileId }), events = api.health.events.list.useQuery({ profileId });
   const results = api.health.results.list.useQuery({ profileId }), files = api.health.files.list.useQuery({ profileId });
   const weights = api.measurements.list.useQuery({ profileId, limit: 500 });
+  const doses = api.treatment.doses.list.useQuery({ profileId }), symptoms = api.treatment.symptoms.list.useQuery({ profileId }), plan = api.treatment.plan.get.useQuery({ profileId });
   const [tab, setTab] = useState("resumo");
   const [marker, setMarker] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -61,8 +62,8 @@ export default function Saude() {
 
   const data = useMemo<HealthData>(() => {
     const rows: Result[] = (results.data ?? []).map(({ marker, collectedOn, value, unit, refLow, refHigh }) => ({ marker, collectedOn, value, unit, refLow, refHigh }));
-    return { profileId, items: items.data ?? [], events: events.data ?? [], results: results.data ?? [], files: files.data ?? [], series: buildSeries([...rows, ...derive(rows, profile)]) };
-  }, [events.data, files.data, items.data, profile, profileId, results.data]);
+    return { profileId, items: items.data ?? [], events: events.data ?? [], results: results.data ?? [], files: files.data ?? [], treatmentStart: doses.data?.length ? doses.data[doses.data.length - 1].takenAt : null, series: buildSeries([...rows, ...derive(rows, profile)]) };
+  }, [doses.data, events.data, files.data, items.data, profile, profileId, results.data]);
 
   const error = items.error ?? events.error ?? results.error;
   if (error) return <div className="page-container"><p role="alert">{error.message}</p></div>;
@@ -112,7 +113,7 @@ export default function Saude() {
   };
 
   return <div className="page-container">
-    <Impressao data={data} profile={profile} weight={weights.data?.find(item => item.weightKg !== null)} />
+    <Impressao data={data} profile={profile} weight={weights.data?.find(item => item.weightKg !== null)} treatment={{ plan: plan.data ?? null, doses: doses.data ?? [], symptoms: symptoms.data ?? [], weights: weights.data ?? [] }} />
     <div className="space-y-6 print:hidden">
       <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="eyebrow">Histórico de saúde</p><h2 className="text-3xl font-extrabold">Tudo para a próxima consulta</h2><p className="mt-2 max-w-2xl text-muted-foreground">Exames, diagnósticos e documentos em um só lugar. O fyt organiza as informações e não substitui a avaliação médica.</p></div>
         <div className="flex flex-wrap gap-2"><Button onClick={() => setEditing({ type: "event" })}><Plus className="h-4 w-4" /> Registro</Button><Button variant="outline" onClick={() => setEditing({ type: "result" })}><FlaskConical className="h-4 w-4" /> Resultado</Button><Button variant="outline" onClick={() => window.print()}><Printer className="h-4 w-4" /> Resumo para o médico</Button></div></div>
