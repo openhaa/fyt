@@ -7,23 +7,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAuth } from "@/contexts/AuthContext";
 import { useProfile } from "@/contexts/ProfileContext";
 import { api } from "@/lib/api";
-import { Activity, ChefHat, Gauge, HeartPulse, LayoutDashboard, LogOut, Menu, Plus, Scale, Settings, Syringe, TimerReset, Zap } from "lucide-react";
-import { useState } from "react";
+import { alwaysInMenu, navigation } from "@/lib/navigation";
+import { review, setRoute, watch } from "@/tutorial/engine";
+import { closePrefs, openPrefs, usePrefs } from "@/tutorial/store";
+import { CircleHelp, LogOut, Menu, Plus } from "lucide-react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Link, useLocation } from "wouter";
-
-const navigation = [
-  { label: "Início", path: "/", icon: LayoutDashboard },
-  { label: "Treino", path: "/treino", icon: Zap },
-  { label: "Jejum", path: "/jejum", icon: TimerReset },
-  { label: "Corpo", path: "/corpo", icon: Scale },
-  { label: "Tratamento", path: "/tratamento", icon: Syringe },
-  { label: "Histórico de saúde", path: "/saude", icon: HeartPulse },
-  { label: "Atividade", path: "/atividade", icon: Activity },
-  { label: "Metas", path: "/metas", icon: Gauge },
-  { label: "Marmitas", path: "/marmitas", icon: ChefHat },
-  { label: "Ajustes", path: "/ajustes", icon: Settings },
-];
 
 function ProfileSelect() {
   const { profiles, activeProfile, setActiveProfileId } = useProfile();
@@ -35,7 +25,7 @@ function ProfileSelect() {
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
-  const { signOut } = useAuth();
+  const { signOut, user } = useAuth();
   const { activeProfile, setActiveProfileId } = useProfile();
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
@@ -45,14 +35,25 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     onError: error => toast.error(error.message),
   });
   const openCreate = () => { setMenu(false); setCreating(true); };
-  const inMenu = navigation.slice(4).some(item => item.path === location);
+  const { hidden } = usePrefs().menu;
+  // Telas escondidas em Ajustes saem só do menu: os dados ficam e os atalhos entre telas continuam abrindo.
+  const shown = navigation.filter(item => alwaysInMenu.includes(item.path) || !hidden.includes(item.path)), bar = shown.slice(0, 4), rest = shown.slice(4);
+  const inMenu = !bar.some(item => item.path === location);
+
+  const userId = user!.id;
+  useEffect(() => {
+    void openPrefs(userId);
+    const stop = watch();
+    return () => { stop(); closePrefs(); };
+  }, [userId]);
+  useEffect(() => setRoute(location), [location]);
 
   return <div className="min-h-dvh">
     <aside className="print:hidden fixed inset-y-0 left-0 z-40 hidden w-64 flex-col overflow-y-auto border-r bg-sidebar lg:flex">
       <Link href="/" className="block px-5 py-6"><img src="/brand/fyt-horizontal.webp" alt="fyt" width={1000} height={573} className="brand-logo h-auto w-44" /></Link>
-      <div className="space-y-2 px-4 pb-5"><p className="eyebrow">Perfil ativo</p><ProfileSelect /></div>
-      <nav aria-label="Principal" className="flex-1 space-y-1 px-3">
-        {navigation.map(item => <Link key={item.path} href={item.path} aria-current={location === item.path ? "page" : undefined} className={`nav-item ${location === item.path ? "nav-item-active" : ""}`}><item.icon className="h-[18px] w-[18px]" /><span>{item.label}</span></Link>)}
+      <div data-tour="perfil" className="space-y-2 px-4 pb-5"><p className="eyebrow">Perfil ativo</p><ProfileSelect /></div>
+      <nav data-tour="menu-lateral" aria-label="Principal" className="flex-1 space-y-1 px-3">
+        {shown.map(item => <Link key={item.path} href={item.path} aria-current={location === item.path ? "page" : undefined} className={`nav-item ${location === item.path ? "nav-item-active" : ""}`}><item.icon className="h-[18px] w-[18px]" /><span>{item.label}</span></Link>)}
       </nav>
       <div className="space-y-2 p-4">
         <ThemePicker name="tema-menu" />
@@ -65,24 +66,25 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <header className="print:hidden app-header sticky top-0 z-30 flex items-center gap-3 border-b bg-background/85 px-4 backdrop-blur-xl lg:px-8">
         <Link href="/" className="lg:hidden"><img src="/brand/fyt-emblema.webp" alt="fyt" className="brand-logo h-10 w-auto" /></Link>
         <div className="min-w-0"><p className="truncate text-xs font-semibold text-muted-foreground">Olá, {activeProfile?.name}</p><h1 className="text-lg font-bold leading-tight">{navigation.find(item => item.path === location)?.label ?? "fyt"}</h1></div>
+        <Button variant="outline" size="sm" data-tour="como-usar" className="ml-auto h-9" onClick={review}><CircleHelp className="hidden sm:block" /> Como usar</Button>
       </header>
       <main className="p-4 pb-28 lg:p-8 print:p-0">{children}</main>
     </div>
 
-    <nav aria-label="Principal" className="print:hidden mobile-nav fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-background/95 px-1 backdrop-blur-xl lg:hidden">
-      {navigation.slice(0, 4).map(item => <Link key={item.path} href={item.path} aria-current={location === item.path ? "page" : undefined} className={`mobile-nav-item ${location === item.path ? "text-emphasis" : "text-muted-foreground"}`}><item.icon className="h-5 w-5" /><span>{item.label}</span></Link>)}
-      <button type="button" aria-haspopup="dialog" onClick={() => setMenu(true)} className={`mobile-nav-item ${inMenu ? "text-emphasis" : "text-muted-foreground"}`}><Menu className="h-5 w-5" /><span>Mais</span></button>
+    <nav data-tour="barra" aria-label="Principal" style={{ gridTemplateColumns: `repeat(${bar.length + 1}, minmax(0, 1fr))` }} className="print:hidden mobile-nav fixed inset-x-0 bottom-0 z-40 grid border-t bg-background/95 px-1 backdrop-blur-xl lg:hidden">
+      {bar.map(item => <Link key={item.path} href={item.path} aria-current={location === item.path ? "page" : undefined} className={`mobile-nav-item ${location === item.path ? "text-emphasis" : "text-muted-foreground"}`}><item.icon className="h-5 w-5" /><span>{item.label}</span></Link>)}
+      <button type="button" data-tour="mais" aria-haspopup="dialog" onClick={() => setMenu(true)} className={`mobile-nav-item ${inMenu ? "text-emphasis" : "text-muted-foreground"}`}><Menu className="h-5 w-5" /><span>Mais</span></button>
     </nav>
 
-    <Dialog open={menu} onOpenChange={setMenu}><DialogContent>
+    <Dialog open={menu} onOpenChange={setMenu}><DialogContent guide="menu-mais">
       <DialogHeader><DialogTitle>Mais</DialogTitle><DialogDescription className="sr-only">Outras telas, perfis e saída da conta</DialogDescription></DialogHeader>
-      <div className="grid grid-cols-2 gap-2">{navigation.slice(4).map(item => <Link key={item.path} href={item.path} onClick={() => setMenu(false)} className={`flex items-center gap-3 rounded-xl border p-4 text-sm font-semibold ${location === item.path ? "border-emphasis" : ""}`}><item.icon className="h-5 w-5 text-highlight" />{item.label}</Link>)}</div>
-      <div className="space-y-2"><Label>Perfil ativo</Label><ProfileSelect /></div>
-      <div className="space-y-2"><p className="text-sm font-medium">Aparência</p><ThemePicker name="tema-mais" /></div>
-      <div className="grid grid-cols-2 gap-2"><Button variant="outline" onClick={openCreate}><Plus className="h-4 w-4" /> Novo perfil</Button><Button variant="outline" onClick={() => void signOut()}><LogOut className="h-4 w-4" /> Sair</Button></div>
+      {rest.length > 0 && <div data-tour="outras-telas" className="grid grid-cols-2 gap-2">{rest.map(item => <Link key={item.path} href={item.path} onClick={() => setMenu(false)} className={`flex items-center gap-3 rounded-xl border p-4 text-sm font-semibold ${location === item.path ? "border-emphasis" : ""}`}><item.icon className="h-5 w-5 text-highlight" />{item.label}</Link>)}</div>}
+      <div data-tour="perfil" className="space-y-2"><Label>Perfil ativo</Label><ProfileSelect /></div>
+      <div data-tour="aparencia" className="space-y-2"><p className="text-sm font-medium">Aparência</p><ThemePicker name="tema-mais" /></div>
+      <div className="grid grid-cols-2 gap-2"><Button variant="outline" data-tour="novo-perfil" onClick={openCreate}><Plus className="h-4 w-4" /> Novo perfil</Button><Button variant="outline" onClick={() => void signOut()}><LogOut className="h-4 w-4" /> Sair</Button></div>
     </DialogContent></Dialog>
 
-    <Dialog open={creating} onOpenChange={setCreating}><DialogContent>
+    <Dialog open={creating} onOpenChange={setCreating}><DialogContent guide="novo-perfil-form">
       <DialogHeader><DialogTitle>Criar perfil familiar</DialogTitle><DialogDescription>Cada perfil tem histórico separado, dentro da sua conta.</DialogDescription></DialogHeader>
       <form className="space-y-3" onSubmit={event => { event.preventDefault(); createProfile.mutate({ name: name.trim() }); }}>
         <Label htmlFor="profile-name">Nome</Label><Input id="profile-name" maxLength={120} value={name} onChange={event => setName(event.target.value)} placeholder="Ex.: Maria" />

@@ -67,7 +67,7 @@ export default function Tratamento() {
         { key: "nextDoseMg", label: "Próxima dose definida (mg)", type: "decimal", half: true }, { key: "nextDoseFrom", label: "A partir de", type: "date", half: true },
         { key: "notes", label: "Orientações do médico", type: "textarea" },
       ], start = planValues({});
-      return <FormDialog {...base} title="Plano do tratamento" description="Anote o que o seu médico definiu. O fyt não sugere dose." fields={fields}
+      return <FormDialog {...base} guide="form-plano" title="Plano do tratamento" description="Anote o que o seu médico definiu. O fyt não sugere dose." fields={fields}
         initial={{ medication: start.medication, intervalDays: shown(start.intervalDays), reminderTime: start.reminderTime.slice(0, 5), nextDoseMg: shown(start.nextDoseMg), nextDoseFrom: start.nextDoseFrom ?? "", notes: start.notes ?? "" }}
         onSave={values => {
           const interval = positive(values.intervalDays), dose = values.nextDoseMg.trim() ? positive(values.nextDoseMg) : null;
@@ -93,7 +93,7 @@ export default function Tratamento() {
         return row ? { ...values, medication: row.medication, doseMg: row.split ? values.doseMg : shown(row.doseMg) } : values;
       };
       const stockId = item ? item.stockId : current?.id ?? null;
-      return <FormDialog {...base} title={item ? "Editar aplicação" : "Registrar aplicação"} description="Vale para a de hoje e para as que você já fez." fields={fields} onFieldChange={pick}
+      return <FormDialog {...base} guide="form-aplicacao" title={item ? "Editar aplicação" : "Registrar aplicação"} description="Vale para a de hoje e para as que você já fez." fields={fields} onFieldChange={pick}
         initial={{ takenAt: localDateTimeValue(item ? new Date(item.takenAt) : new Date()), stockId: stockId === null ? "none" : String(stockId), medication: item?.medication ?? current?.medication ?? last?.medication ?? data.plan?.medication ?? "", doseMg: shown(item?.doseMg ?? (current && !current.split ? current.doseMg : last?.doseMg)), site: item ? item.site ?? "" : suggestSite(data.doses), notes: item?.notes ?? "" }}
         onSave={values => {
           const doseMg = positive(values.doseMg), takenAt = new Date(values.takenAt).getTime(), id = Number(values.stockId) || null, from = data.stock.find(row => row.id === id);
@@ -114,7 +114,7 @@ export default function Tratamento() {
         { key: "symptom", label: "O que sentiu", options: symptoms }, { key: "intensity", label: "Intensidade", options: intensities, half: true },
         { key: "recordedAt", label: "Quando", type: "datetime-local", required: true, half: true }, { key: "notes", label: "Observação", type: "textarea" },
       ];
-      return <FormDialog {...base} title={item ? "Editar sintoma" : "Registrar sintoma"} description="Em caso de sintoma forte, procure ajuda antes de registrar." fields={fields}
+      return <FormDialog {...base} guide="form-sintoma" title={item ? "Editar sintoma" : "Registrar sintoma"} description="Em caso de sintoma forte, procure ajuda antes de registrar." fields={fields}
         initial={{ symptom: item?.symptom ?? "nausea", intensity: String(item?.intensity ?? 1), recordedAt: localDateTimeValue(item ? new Date(item.recordedAt) : new Date()), notes: item?.notes ?? "" }}
         onSave={values => {
           const recordedAt = new Date(values.recordedAt).getTime();
@@ -131,7 +131,7 @@ export default function Tratamento() {
       { key: "lot", label: "Lote", half: true, maxLength: 60 }, { key: "expiresOn", label: "Validade", type: "date", half: true },
       { key: "outOfFridgeOn", label: "Fora da geladeira desde", type: "date", half: true }, { key: "notes", label: "Observação", type: "textarea" },
     ];
-    return <FormDialog {...base} title={item ? "Editar item" : "Caneta ou frasco"} description="Copie mg e mL como estão no rótulo. A conversão para a seringa depende deles." fields={fields}
+    return <FormDialog {...base} guide="form-estoque" title={item ? "Editar item" : "Caneta ou frasco"} description="Copie mg e mL como estão no rótulo. A conversão para a seringa depende deles." fields={fields}
       initial={{ medication: item?.medication ?? last?.medication ?? "", doseMg: shown(item?.doseMg), volumeMl: shown(item?.volumeMl), quantity: shown(item?.quantity ?? 1), split: item?.split ? "yes" : "no", lot: item?.lot ?? "", expiresOn: item?.expiresOn ?? "", outOfFridgeOn: item?.outOfFridgeOn ?? "", notes: item?.notes ?? "" }}
       onSave={values => {
         const doseMg = positive(values.doseMg), volumeMl = values.volumeMl.trim() ? positive(values.volumeMl) : null, quantity = parseNumber(values.quantity);
@@ -145,16 +145,16 @@ export default function Tratamento() {
 
   return <div className="page-container space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="eyebrow">Tratamento</p><h2 className="text-3xl font-extrabold">Aplicações, sintomas e resultados</h2><p className="mt-2 max-w-2xl text-muted-foreground">O fyt registra e lembra o que está na bula. Dose e mudanças são com o seu médico.</p></div>
-      <div className="flex flex-wrap gap-2"><Button onClick={() => setEditing({ type: "dose" })}><SyringeIcon className="h-4 w-4" /> Aplicação</Button><Button variant="outline" onClick={() => setEditing({ type: "symptom" })}><HeartPulse className="h-4 w-4" /> Sintoma</Button><Button variant="outline" onClick={() => setEditing({ type: "plan" })}><Settings2 className="h-4 w-4" /> Plano</Button></div></div>
+      <div className="flex flex-wrap gap-2"><Button data-tour="trat-aplicacao" onClick={() => setEditing({ type: "dose" })}><SyringeIcon className="h-4 w-4" /> Aplicação</Button><Button data-tour="trat-sintoma" variant="outline" onClick={() => setEditing({ type: "symptom" })}><HeartPulse className="h-4 w-4" /> Sintoma</Button><Button data-tour="trat-plano" variant="outline" onClick={() => setEditing({ type: "plan" })}><Settings2 className="h-4 w-4" /> Plano</Button></div></div>
     <Warnings items={warnings(data.symptoms, now)} />
     <div className="grid items-start gap-4 lg:grid-cols-2">
-      <Card className="dark overflow-hidden border-0 bg-brand-plum text-white shadow-soft"><CardContent className="space-y-4 p-6"><CalendarClock className="h-6 w-6 text-brand-yellow" />
+      <Card data-tour="trat-proxima" className="dark overflow-hidden border-0 bg-brand-plum text-white shadow-soft"><CardContent className="space-y-4 p-6"><CalendarClock className="h-6 w-6 text-brand-yellow" />
         {next ? <div><h3 className="text-2xl font-extrabold">{dueText(next)}</h3><p className="mt-1 text-white/80">{next.late ? lateText(next) : <span className="inline-block first-letter:uppercase">{weekday(next.dueAt)}</span>}</p><p className="mt-3 text-sm text-white/70">Última: {number(next.last.doseMg)} mg em {dayOf(next.last.takenAt)}</p></div>
           : <div><h3 className="text-2xl font-extrabold">Comece pela primeira aplicação</h3><p className="mt-1 text-white/80">Lance as datas que você já tem. A próxima é contada a partir da última.</p></div>}
         <Lembrete plan={data.plan} onEnabled={() => savePlan.mutate({ profileId, values: planValues({ reminderOn: true }) })} /></CardContent></Card>
-      {current?.volumeMl ? <Syringe doseMg={last?.doseMg ?? null} vial={current} /> : <Card><CardContent className="p-6 text-sm text-muted-foreground"><p className="font-semibold text-foreground">Dose na seringa de 100 UI</p><p className="mt-1">Para ver quantas unidades puxar, cadastre o frasco no Estoque, com os mg e mL do rótulo.</p></CardContent></Card>}
+      <div data-tour="trat-seringa">{current?.volumeMl ? <Syringe doseMg={last?.doseMg ?? null} vial={current} /> : <Card><CardContent className="p-6 text-sm text-muted-foreground"><p className="font-semibold text-foreground">Dose na seringa de 100 UI</p><p className="mt-1">Para ver quantas unidades puxar, cadastre o frasco no Estoque, com os mg e mL do rótulo.</p></CardContent></Card>}</div>
     </div>
-    <Tabs defaultValue="aplicacoes"><TabsList className="grid h-11 w-full grid-cols-4 sm:max-w-xl"><TabsTrigger value="aplicacoes">Doses</TabsTrigger><TabsTrigger value="sintomas">Sintomas</TabsTrigger><TabsTrigger value="evolucao">Evolução</TabsTrigger><TabsTrigger value="estoque">Estoque</TabsTrigger></TabsList>
+    <Tabs defaultValue="aplicacoes"><TabsList data-tour="trat-abas" className="grid h-11 w-full grid-cols-4 sm:max-w-xl"><TabsTrigger value="aplicacoes">Doses</TabsTrigger><TabsTrigger value="sintomas">Sintomas</TabsTrigger><TabsTrigger value="evolucao">Evolução</TabsTrigger><TabsTrigger value="estoque">Estoque</TabsTrigger></TabsList>
       <TabsContent value="aplicacoes" className="mt-4"><Aplicacoes data={data} now={now} onEdit={setEditing} /></TabsContent>
       <TabsContent value="sintomas" className="mt-4"><Sintomas data={data} onEdit={setEditing} /></TabsContent>
       <TabsContent value="evolucao" className="mt-4"><Evolucao data={data} weights={weights.data ?? []} results={results.data ?? []} target={goal.data?.targetWeightKg ?? null} now={now} /></TabsContent>

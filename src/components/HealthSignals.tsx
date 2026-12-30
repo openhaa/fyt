@@ -29,7 +29,7 @@ export default function HealthSignals({ activity }: { activity: ActivityLog[] })
   const vo2 = activity.find(item => item.vo2Max != null);
   if (!days.length && !heart.length) return null;
 
-  return <div className="grid gap-6 xl:grid-cols-2">
+  return <div data-tour="ativ-sinais" className="grid gap-6 xl:grid-cols-2">
     <Card className="shadow-soft"><CardHeader><CardTitle className="flex items-center gap-2"><HeartPulse className="h-5 w-5 text-primary" /> Coração</CardTitle></CardHeader><CardContent className="space-y-5">
       <Trend title="Frequência em repouso" unit="bpm" data={heart} dataKey="repouso" />
       <Trend title="Variabilidade (VFC)" unit="ms" data={heart} dataKey="vfc" />

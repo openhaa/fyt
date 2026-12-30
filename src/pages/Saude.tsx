@@ -74,13 +74,13 @@ export default function Saude() {
     const base = { saving, onClose: () => setEditing(null) };
     if (editing.type === "item") {
       const { item, kind } = editing;
-      return <FormDialog {...base} title={item ? "Editar" : "Adicionar"} description={kinds[kind]} fields={itemFields(kind)} initial={{ title: item?.title ?? "", detail: item?.detail ?? "", since: item?.since ?? "" }}
+      return <FormDialog {...base} guide="form-item" title={item ? "Editar" : "Adicionar"} description={kinds[kind]} fields={itemFields(kind)} initial={{ title: item?.title ?? "", detail: item?.detail ?? "", since: item?.since ?? "" }}
         onSave={values => { if (!text(values.title)) return void toast.error("Preencha o primeiro campo."); saveItem.mutate({ profileId, id: item?.id ?? null, values: { kind, title: values.title.trim(), detail: text(values.detail), since: text(values.since) } }); }}
         onRemove={item && (() => removeItem.mutate({ id: item.id }))} />;
     }
     if (editing.type === "event") {
       const { item } = editing;
-      return <FormDialog {...base} title={item ? "Editar registro" : "Novo registro"} description="Consulta, exame, receita, atestado, vacina ou outro fato da sua saúde." fields={eventFields(tagCounts(data.events).map(row => row.tag))}
+      return <FormDialog {...base} guide="form-registro" title={item ? "Editar registro" : "Novo registro"} description="Consulta, exame, receita, atestado, vacina ou outro fato da sua saúde." fields={eventFields(tagCounts(data.events).map(row => row.tag))}
         initial={{ title: item?.title ?? "", category: item?.category ?? "consultation", eventDate: item?.eventDate ?? localDateKey(), datePrecision: item?.datePrecision ?? "day", highlight: item?.highlight ? "yes" : "no", summary: item?.summary ?? "", place: item?.place ?? "", professional: item?.professional ?? "", cid: item?.cid ?? "", daysOff: shown(item?.daysOff), documents: item?.documents.join("\n") ?? "", tags: item?.tags.join("\n") ?? "" }}
         onSave={values => {
           const daysOff = parseNumber(values.daysOff);
@@ -98,7 +98,7 @@ export default function Saude() {
       if (!last && !markers.some(row => row.key === found)) return values;
       return { ...values, unit: last?.unit || markerInfo(found).unit, refLow: shown(last?.refLow), refHigh: shown(last?.refHigh) };
     };
-    return <FormDialog {...base} title={item ? "Editar resultado" : "Novo resultado"} description="Copie o valor e a faixa de referência como estão no laudo." fields={resultFields} onFieldChange={item ? undefined : suggest}
+    return <FormDialog {...base} guide="form-resultado" title={item ? "Editar resultado" : "Novo resultado"} description="Copie o valor e a faixa de referência como estão no laudo." fields={resultFields} onFieldChange={item ? undefined : suggest}
       initial={{ marker: item ? markerInfo(item.marker).label : "", value: shown(item?.value), unit: item?.unit ?? "", refLow: shown(item?.refLow), refHigh: shown(item?.refHigh), collectedOn: item?.collectedOn ?? localDateKey(), lab: item?.lab ?? "" }}
       onSave={values => {
         const value = parseNumber(values.value), refLow = parseNumber(values.refLow), refHigh = parseNumber(values.refHigh);
@@ -116,8 +116,8 @@ export default function Saude() {
     <Impressao data={data} profile={profile} weight={weights.data?.find(item => item.weightKg !== null)} treatment={{ plan: plan.data ?? null, doses: doses.data ?? [], symptoms: symptoms.data ?? [], weights: weights.data ?? [] }} />
     <div className="space-y-6 print:hidden">
       <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="eyebrow">Histórico de saúde</p><h2 className="text-3xl font-extrabold">Tudo para a próxima consulta</h2><p className="mt-2 max-w-2xl text-muted-foreground">Exames, diagnósticos e documentos em um só lugar. O fyt organiza as informações e não substitui a avaliação médica.</p></div>
-        <div className="flex flex-wrap gap-2"><Button onClick={() => setEditing({ type: "event" })}><Plus className="h-4 w-4" /> Registro</Button><Button variant="outline" onClick={() => setEditing({ type: "result" })}><FlaskConical className="h-4 w-4" /> Resultado</Button><Button variant="outline" onClick={() => window.print()}><Printer className="h-4 w-4" /> Resumo para o médico</Button></div></div>
-      <Tabs value={tab} onValueChange={setTab}><TabsList className="grid h-11 w-full grid-cols-4 sm:max-w-xl"><TabsTrigger value="resumo">Resumo</TabsTrigger><TabsTrigger value="exames">Exames</TabsTrigger><TabsTrigger value="linha">Linha<span className="hidden sm:inline"> do tempo</span></TabsTrigger><TabsTrigger value="documentos">Arquivos</TabsTrigger></TabsList>
+        <div className="flex flex-wrap gap-2"><Button data-tour="saude-registro" onClick={() => setEditing({ type: "event" })}><Plus className="h-4 w-4" /> Registro</Button><Button data-tour="saude-resultado" variant="outline" onClick={() => setEditing({ type: "result" })}><FlaskConical className="h-4 w-4" /> Resultado</Button><Button data-tour="saude-imprimir" variant="outline" onClick={() => window.print()}><Printer className="h-4 w-4" /> Resumo para o médico</Button></div></div>
+      <Tabs value={tab} onValueChange={setTab}><TabsList data-tour="saude-abas" className="grid h-11 w-full grid-cols-4 sm:max-w-xl"><TabsTrigger value="resumo">Resumo</TabsTrigger><TabsTrigger value="exames">Exames</TabsTrigger><TabsTrigger value="linha">Linha<span className="hidden sm:inline"> do tempo</span></TabsTrigger><TabsTrigger value="documentos">Arquivos</TabsTrigger></TabsList>
         <TabsContent value="resumo" className="mt-4"><Resumo data={data} profile={profile} weights={weights.data ?? []} onEdit={setEditing} onMarker={key => { setMarker(key); setTab("exames"); window.scrollTo({ top: 0 }); }} /></TabsContent>
         <TabsContent value="exames" className="mt-4"><Exames data={data} selected={marker} onSelect={setMarker} hasDiabetes={profile.hasDiabetes} onEdit={setEditing} /></TabsContent>
         <TabsContent value="linha" className="mt-4"><LinhaDoTempo data={data} onEdit={setEditing} /></TabsContent>
