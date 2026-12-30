@@ -5,7 +5,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { ProfileProvider, useProfile } from "@/contexts/ProfileContext";
-import { Login, SetPassword } from "@/pages/Entrar";
+import { EnterCode, Login, SetPassword } from "@/pages/Entrar";
 import NotFound from "@/pages/NotFound";
 import PrimeiroPerfil from "@/pages/PrimeiroPerfil";
 import { lazy, Suspense } from "react";
@@ -48,9 +48,10 @@ function Private() {
 }
 
 function Gate() {
-  const { user, loading, mustSetPassword } = useAuth();
+  const { user, loading, mustSetPassword, mustEnterCode } = useAuth();
   if (loading) return <Splash />;
   if (!user) return <Login />;
+  if (mustEnterCode) return <EnterCode />;
   if (mustSetPassword) return <SetPassword />;
   return <ProfileProvider key={user.id}><Private /></ProfileProvider>;
 }

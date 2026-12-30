@@ -83,7 +83,11 @@ const healthWrites = <I extends object>(table: string, name: string, alsoOnRemov
   remove: mutation(async ({ id }: { id: number }) => { await run(supabase.from(table).delete().eq("id", id)); }, [name, ...alsoOnRemove]),
 });
 
-/** Documentos ficam na pasta <usuário>/<perfil> de uma área privada; as regras do banco só abrem a pasta do dono. */
+/**
+ * Documentos ficam na pasta <usuário>/<perfil> de uma área privada; as regras do banco só abrem a pasta do dono.
+ * O arquivo é guardado com um código no lugar do nome, para o endereço temporário não revelar de que exame se trata.
+ * O nome fica na tabela health_files.
+ */
 const files = () => supabase.storage.from("saude");
 async function folder(profileId?: number) {
   const { data } = await supabase.auth.getSession();
@@ -97,6 +101,12 @@ async function listFolder(path: string) {
     names.push(...part.map(item => item.name));
     if (part.length < 1000) return names;
   }
+}
+const listFiles = (profileId: number) => all<{ id: string; name: string }>((from, to) => supabase.from("health_files").select("id, name").eq("profile_id", profileId).order("id").range(from, to));
+async function findFile(profileId: number, name: string) {
+  const file = await run<{ id: string } | null>(supabase.from("health_files").select("id").eq("profile_id", profileId).eq("name", name).maybeSingle());
+  if (!file) throw new Error("Este arquivo não está mais no fyt.");
+  return { id: file.id, path: `${await folder(profileId)}/${file.id}` };
 }
 async function removeAllFiles() {
   const root = await folder();
@@ -132,7 +142,12 @@ async function exportAll() {
 
 export const api = {
   profiles: {
-    list: query("profiles", (_: void) => run<D.Profile[]>(supabase.from("profiles").select("*").order("id"))),
+    list: query("profiles", async (_: void) => {
+      const rows = await run<D.Profile[]>(supabase.from("profiles").select("*").order("id"));
+      // As duas etapas foram ligadas em outro aparelho: o banco esconde tudo até este entrar de novo com o código.
+      if (!rows.length && !(await run<boolean>(supabase.rpc("mfa_ok")))) await supabase.auth.signOut({ scope: "local" });
+      return rows;
+    }),
     create: mutation((input: D.ProfileInput & { name: string }) => run<D.Profile>(supabase.from("profiles").insert(toDb(input)).select().single()), ["profiles"]),
     update: mutation(({ profileId, ...values }: D.ProfileInput & { profileId: number }) => run<D.Profile>(supabase.from("profiles").update(toDb(values)).eq("id", profileId).select().single()), ["profiles"]),
     exportAll,
@@ -218,24 +233,37 @@ export const api = {
     key: async () => (await run<{ publicKey: string }>(supabase.functions.invoke("lembretes", { method: "GET" }))).publicKey,
     save: async (device: { endpoint: string; p256dh: string; auth: string }) => { await run(supabase.from("push_subscriptions").upsert(device, { onConflict: "user_id,endpoint" })); },
     remove: async (endpoint: string) => { await run(supabase.from("push_subscriptions").delete().eq("endpoint", endpoint)); },
+    removeAll: async () => { await run(supabase.from("push_subscriptions").delete().gt("id", 0)); },
   },
   health: {
     items: { list: query("healthItems", health<D.HealthItem>("health_items", "created_at")), ...healthWrites<D.HealthItemInput & { done: boolean }>("health_items", "healthItems") },
     events: { list: query("healthEvents", health<D.HealthEvent>("health_events", "event_date")), ...healthWrites<D.HealthEventInput>("health_events", "healthEvents") },
     results: { list: query("labResults", health<D.LabResult>("lab_results", "collected_on")), ...healthWrites<D.LabResultInput>("lab_results", "labResults") },
     files: {
-      list: query("healthFiles", async ({ profileId }: ByProfile) => listFolder(await folder(profileId))),
+      list: query("healthFiles", async ({ profileId }: ByProfile) => (await listFiles(profileId)).map(file => file.name)),
       upload: mutation(async ({ profileId, picked }: { profileId: number; picked: File[] }) => {
         const path = await folder(profileId), failed: string[] = [];
+        const known = new Map((await listFiles(profileId)).map(file => [file.name, file.id]));
         for (const file of picked) {
-          const { error } = await files().upload(`${path}/${fileKey(file.name)}`, file, { upsert: true, contentType: file.type });
-          if (error) failed.push(file.name);
+          const name = fileKey(file.name), saved = known.get(name), id = saved ?? crypto.randomUUID();
+          try {
+            await run(files().upload(`${path}/${id}`, file, { upsert: true, contentType: file.type }));
+            if (saved) continue;
+            const { error } = await supabase.from("health_files").insert({ id, profile_id: profileId, name });
+            // Sem o nome registrado, o arquivo ficaria perdido na área privada.
+            if (error) { await files().remove([`${path}/${id}`]); throw error; }
+            known.set(name, id);
+          } catch { failed.push(file.name); }
         }
         return { sent: picked.length - failed.length, failed };
       }, ["healthFiles"]),
-      remove: mutation(async ({ profileId, name }: { profileId: number; name: string }) => { await run(files().remove([`${await folder(profileId)}/${name}`])); }, ["healthFiles"]),
+      remove: mutation(async ({ profileId, name }: { profileId: number; name: string }) => {
+        const { id, path } = await findFile(profileId, name);
+        await run(files().remove([path]));
+        await run(supabase.from("health_files").delete().eq("id", id));
+      }, ["healthFiles"]),
       /** Endereço temporário, válido por cinco minutos. */
-      link: async (profileId: number, name: string) => (await run<{ signedUrl: string }>(files().createSignedUrl(`${await folder(profileId)}/${name}`, 300))).signedUrl,
+      link: async (profileId: number, name: string) => (await run<{ signedUrl: string }>(files().createSignedUrl((await findFile(profileId, name)).path, 300))).signedUrl,
     },
   },
 };
