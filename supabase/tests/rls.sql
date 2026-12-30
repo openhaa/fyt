@@ -156,6 +156,25 @@ select pg_temp.ok('excluir perfis apaga o histórico', not exists (select 1 from
 
 set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000a"}';
 select pg_temp.ok('dados de A continuam intactos', (select count(*) = 1 from public.body_measurements) and (select count(*) = 2 from public.workout_exercises) and (select count(*) = 1 from public.lab_results));
+-- Duas etapas: ligadas, só a sessão que passou pelo código enxerga ou grava.
+select id as pa from public.profiles \gset
+insert into public.health_files (id, profile_id, name) values ('00000000-0000-0000-0000-0000000000f1', :pa, 'exame.pdf');
+select pg_temp.fails('nome de documento repetido', format('insert into public.health_files (id, profile_id, name) values (gen_random_uuid(), %s, ''exame.pdf'')', :pa));
+select pg_temp.fails('usuário não lê os fatores', 'select * from auth.mfa_factors');
+reset role;
+select pg_temp.ok('toda tabela exige as duas etapas', not exists (select 1 from pg_class c where relnamespace='public'::regnamespace and relkind='r' and not exists (select 1 from pg_policy p where p.polrelid = c.oid and not p.polpermissive and p.polcmd = '*' and pg_get_expr(p.polqual, c.oid) like '%mfa_ok%' and pg_get_expr(p.polwithcheck, c.oid) like '%mfa_ok%')));
+insert into auth.mfa_factors (user_id, status) values ('00000000-0000-0000-0000-00000000000a', 'unverified');
+set role authenticated;
+select pg_temp.ok('cadastro pela metade não bloqueia', exists (select 1 from public.profiles));
+reset role; update auth.mfa_factors set status = 'verified'; set role authenticated;
+set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000a","aal":"aal1"}';
+select pg_temp.ok('só com a senha não vê nada', not public.mfa_ok() and not exists (select 1 from public.profiles) and not exists (select 1 from public.lab_results) and not exists (select 1 from public.health_files) and not exists (select 1 from storage.objects));
+select pg_temp.fails('só com a senha não grava', 'insert into public.profiles (name) values (''x'')');
+select pg_temp.fails('só com a senha não envia documento', 'insert into storage.objects (bucket_id, name) values (''saude'', ''00000000-0000-0000-0000-00000000000a/1/y'')');
+set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000b","aal":"aal1"}';
+select pg_temp.ok('duas etapas de A não afetam B', public.mfa_ok());
+set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000a","aal":"aal2"}';
+select pg_temp.ok('com o código vê tudo de novo', (select count(*) = 1 from public.body_measurements) and (select count(*) = 1 from public.health_files) and (select count(*) = 1 from storage.objects));
 reset role;
 set role anon; set request.jwt.claims = '{}';
 select pg_temp.fails('visitante sem login não lê nada', 'select * from public.profiles');

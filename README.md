@@ -30,6 +30,8 @@ pnpm test:db    # requer PostgreSQL 15 ou mais novo instalado
 
 - O arquivo `.env` só tem valores públicos. Senha do banco e chaves secretas nunca entram no repositório.
 - Cada linha do banco pertence a um usuário, e as regras de acesso (RLS) impedem que outra pessoa a leia ou altere.
+- Cada pessoa pode ligar a verificação em duas etapas em Ajustes. Com ela ligada, o banco só entrega dados à sessão que passou pelo código (`mfa_ok`). Toda tabela nova precisa dessa regra; `pnpm test:db` confere.
+- Celular do autenticador perdido, e sem a chave guardada: em Authentication > Users, remover o fator da pessoa (`delete from auth.mfa_factors where user_id = '...'` faz o mesmo no SQL Editor).
 - Dados pessoais, exames e planos alimentares não entram no código: ficam na conta de cada pessoa.
 
 ## Configuração do Supabase
@@ -37,7 +39,7 @@ pnpm test:db    # requer PostgreSQL 15 ou mais novo instalado
 1. Aplicar os arquivos de `supabase/migrations/`, em ordem.
 2. Em Authentication, desligar o cadastro aberto ("Allow new users to sign up") e definir o tamanho mínimo da senha em 8.
 3. Em URL Configuration, usar `https://fyt.ynfra.pro` como Site URL e Redirect URL.
-4. Os PDFs do histórico de saúde ficam no bucket privado `saude`, criado pela migração. O backup diário do banco não os inclui.
+4. Os PDFs do histórico de saúde ficam no bucket privado `saude`, criado pela migração. Cada arquivo é guardado com um código; o nome fica na tabela `health_files`. O backup diário do banco não os inclui.
 5. Convidar cada pessoa em Authentication > Users > Invite user.
 
 ## Lembrete da aplicação
