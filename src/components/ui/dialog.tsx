@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { review } from "@/tutorial/engine";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { XIcon } from "lucide-react";
 import * as React from "react";
@@ -93,10 +94,13 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  guide,
   onEscapeKeyDown,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
+  /** Guia do tutorial (src/tutorial/guides.ts) que explica este diálogo. */
+  guide?: string;
 }) {
   const { isComposing } = useDialogComposition();
 
@@ -123,14 +127,17 @@ function DialogContent({
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
+        data-guide={guide}
         className={cn(
           "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100dvh-2rem)] w-full overflow-y-auto max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-lg duration-200 sm:max-w-lg",
+          guide && "[&_[data-slot=dialog-header]]:px-12 sm:[&_[data-slot=dialog-header]]:pl-0",
           className
         )}
         onEscapeKeyDown={handleEscapeKeyDown}
         {...props}
       >
         {children}
+        {guide && <button type="button" onClick={review} aria-label="Como usar" title="Como usar" className="absolute top-2 right-11 flex size-9 items-center justify-center rounded-full border bg-muted text-sm font-bold text-emphasis">?</button>}
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"

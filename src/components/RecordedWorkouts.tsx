@@ -12,7 +12,7 @@ export default function RecordedWorkouts({ known }: { known: string[] }) {
   const { activeProfile } = useProfile();
   const workouts = api.recordedWorkouts.list.useQuery({ profileId: activeProfile?.id ?? 0 }, { enabled: !!activeProfile });
   if (!workouts.data?.length) return null;
-  return <Card className="shadow-soft"><CardHeader><CardTitle className="flex items-center gap-2"><Watch className="h-5 w-5 text-primary" /> Gravados pelo relógio</CardTitle><p className="text-sm text-muted-foreground">Vêm do Apple Saúde e não contam no ciclo dos treinos guiados.</p></CardHeader>
+  return <Card data-tour="treino-gravados" className="shadow-soft"><CardHeader><CardTitle className="flex items-center gap-2"><Watch className="h-5 w-5 text-primary" /> Gravados pelo relógio</CardTitle><p className="text-sm text-muted-foreground">Vêm do Apple Saúde e não contam no ciclo dos treinos guiados.</p></CardHeader>
     <CardContent><ul className="grid gap-3 lg:grid-cols-2">{workouts.data.slice(0, 10).map(item => <li key={item.id} className="rounded-xl bg-muted/45 p-4"><div className="flex items-start justify-between gap-3"><div><p className="font-semibold">{item.title || activityName(item.activity)}</p><p className="text-xs text-muted-foreground">{new Date(item.startedAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</p></div><Badge variant="outline">{item.sourceApp}</Badge></div>
       <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
         <Fact label="Duração" value={formatHours(item.durationSeconds / 3600)} />

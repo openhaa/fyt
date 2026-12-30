@@ -39,8 +39,8 @@ export function EditTags({ source, id, name, tags, known }: { source: TaggedWork
   const saving = guided.isPending || recorded.isPending;
   return <div className="mt-3 flex flex-wrap items-center gap-2"><TagBadges tags={tags} />
     <Button size="sm" variant="ghost" aria-label={`Editar tags: ${name}`} onClick={() => setDraft(tags)}><Tags className="h-4 w-4" /> {tags.length ? "Editar" : "Adicionar tags"}</Button>
-    <Dialog open={draft !== null} onOpenChange={open => { if (!open) setDraft(null); }}><DialogContent><DialogHeader><DialogTitle>Tags do treino</DialogTitle><DialogDescription>{name}</DialogDescription></DialogHeader>
-      <form className="space-y-4" onSubmit={event => { event.preventDefault(); if (draft) save(withPending(event.currentTarget, draft, known)); }}><div><Label htmlFor="treino-tags" className="mb-2">Tags</Label><TagInput id="treino-tags" tags={draft ?? []} known={known} placeholder="Digite e aperte Enter" onChange={tags => setDraft(current => current && tags)} /></div><Button type="submit" className="w-full" disabled={saving}>{saving ? "Salvando…" : "Salvar"}</Button></form>
+    <Dialog open={draft !== null} onOpenChange={open => { if (!open) setDraft(null); }}><DialogContent guide="treino-tags"><DialogHeader><DialogTitle>Tags do treino</DialogTitle><DialogDescription>{name}</DialogDescription></DialogHeader>
+      <form className="space-y-4" onSubmit={event => { event.preventDefault(); if (draft) save(withPending(event.currentTarget, draft, known)); }}><div><Label htmlFor="treino-tags" className="mb-2">Tags</Label><TagInput id="treino-tags" tags={draft ?? []} known={known} placeholder="Digite e aperte Enter" onChange={tags => setDraft(current => current && tags)} /></div><Button data-tour="salvar" type="submit" className="w-full" disabled={saving}>{saving ? "Salvando…" : "Salvar"}</Button></form>
     </DialogContent></Dialog></div>;
 }
 
@@ -58,7 +58,7 @@ const metrics: Record<MetricKey, { label: string; format: (value: number) => str
 export function GuidedHistory({ workouts, known }: { workouts: TaggedWorkout[]; known: string[] }) {
   const shown = workouts.filter(item => item.source === "guided").slice(0, 10);
   if (!shown.length) return null;
-  return <Card className="shadow-soft"><CardHeader><CardTitle className="flex items-center gap-2"><Zap className="h-5 w-5 text-primary" /> Treinos guiados concluídos</CardTitle></CardHeader>
+  return <Card data-tour="treino-guiados" className="shadow-soft"><CardHeader><CardTitle className="flex items-center gap-2"><Zap className="h-5 w-5 text-primary" /> Treinos guiados concluídos</CardTitle></CardHeader>
     <CardContent><ul className="grid gap-3 lg:grid-cols-2">{shown.map(item => {
       const day = new Date(item.at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
       return <li key={item.id} className="rounded-xl bg-muted/45 p-4"><p className="font-semibold">{item.kind}</p><p className="text-xs text-muted-foreground">{day}</p>
@@ -79,7 +79,7 @@ export function CompareTags({ workouts, used }: { workouts: TaggedWorkout[]; use
   const kinds = [...count.keys()].sort((a, b) => count.get(b)! - count.get(a)! || a.localeCompare(b, "pt-BR"));
   const kind = pickedKind && kinds.includes(pickedKind) ? pickedKind : kinds[0];
   const same = workouts.filter(item => item.kind === kind), total = kind ? count.get(kind)! : 0, rest = same.length - total;
-  return <Card className="shadow-soft"><CardHeader><CardTitle className="flex items-center gap-2"><Tags className="h-5 w-5 text-primary" /> Comparar por tag</CardTitle><p className="text-sm text-muted-foreground">Média dos treinos do mesmo tipo, com e sem a tag.</p></CardHeader>
+  return <Card data-tour="treino-comparar" className="shadow-soft"><CardHeader><CardTitle className="flex items-center gap-2"><Tags className="h-5 w-5 text-primary" /> Comparar por tag</CardTitle><p className="text-sm text-muted-foreground">Média dos treinos do mesmo tipo, com e sem a tag.</p></CardHeader>
     <CardContent className="space-y-5">{!tag || !kind ? <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">Adicione tags como “Viagem”, “Cansado” ou “Em jejum” aos seus treinos para comparar o desempenho aqui.</p> : <>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Escolher a tag">{used.map(item => <Button key={item} size="sm" variant={item === tag ? "default" : "outline"} aria-pressed={item === tag} onClick={() => setPicked(item)}>{item}</Button>)}</div>
       {kinds.length > 1 && <div className="max-w-xs"><Label htmlFor="comparar-tipo" className="mb-2">Tipo de treino</Label><Select value={kind} onValueChange={setPickedKind}><SelectTrigger id="comparar-tipo" className="w-full"><SelectValue /></SelectTrigger><SelectContent>{kinds.map(item => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent></Select></div>}

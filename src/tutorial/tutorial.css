@@ -1,0 +1,35 @@
+/* Tutorial guiado (engine.ts). As cores vêm de src/index.css; o balão é sempre escuro, como os painéis de destaque. */
+#tutorial { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; background: none; overflow: hidden; touch-action: none; pointer-events: auto; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+#tutorial::backdrop { background: none; }
+#tutorial [hidden] { display: none; }
+.tour-glass, .tour-focus, .tour-finger, .tour-examples > div { position: absolute; left: 0; top: 0; }
+.tour-glass { -webkit-backdrop-filter: blur(2.5px); backdrop-filter: blur(2.5px); }
+.tour-focus { border-radius: 14px; box-shadow: 0 0 0 200vmax rgb(5 4 12 / 0.74); cursor: pointer; }
+.tour-focus::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 2px solid var(--color-brand-yellow, #ffd600); animation: tour-pulse 1.8s ease-out infinite; }
+.tour-focus.empty::after { display: none; }
+@keyframes tour-pulse { 0% { box-shadow: 0 0 0 0 rgb(255 214 0 / 0.6); } 70%, 100% { box-shadow: 0 0 0 14px rgb(255 214 0 / 0); } }
+
+.tour-finger { width: 0; height: 0; opacity: 0; pointer-events: none; transition: opacity 0.25s; }
+.tour-finger.on { opacity: 1; }
+.tour-finger svg { position: absolute; left: -11px; top: -2px; width: 40px; height: 40px; max-width: none; transform-origin: 11px 2px; filter: drop-shadow(0 4px 8px rgb(0 0 0 / 0.5)); animation: tour-tap 1.8s ease-in-out infinite; }
+@keyframes tour-tap { 0%, 100% { transform: translate(5px, 9px); } 40%, 55% { transform: scale(0.9); } }
+
+.tour-examples > div { display: flex; align-items: center; padding: 4px 12px; border-radius: 8px; border: 1px solid #ffd600; background: #1d1930; color: #ffd600; overflow: hidden; white-space: nowrap; pointer-events: none; }
+.tour-examples > .lines { align-items: flex-start; padding-top: 8px; white-space: pre-wrap; }
+.tour-examples span::after { content: ""; display: inline-block; width: 2px; height: 1.1em; margin-left: 2px; vertical-align: -0.15em; background: #ffd600; animation: tour-caret 1s steps(2) infinite; }
+@keyframes tour-caret { 50% { opacity: 0; } }
+
+.tour-balloon { position: absolute; width: min(360px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; padding: 18px; border-radius: 20px; border: 1px solid #53357a; color: #fff; background: linear-gradient(150deg, #240a42, #14101f 70%); box-shadow: 0 18px 55px rgb(0 0 0 / 0.5); opacity: 0; transform: translateY(10px) scale(0.97); touch-action: pan-y; }
+.tour-balloon.on { opacity: 1; transform: none; transition: opacity 0.25s, transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.tour-balloon h2 { margin-bottom: 6px; font-size: 1.2rem; font-weight: 800; line-height: 1.25; }
+.tour-balloon p { font-size: 1rem; line-height: 1.5; color: rgb(255 255 255 / 0.88); }
+.tour-balloon .tour-note { margin-top: 8px; font-size: 0.875rem; color: #ffd600; }
+.tour-image { height: 96px; margin: 0 auto 12px; }
+.tour-count { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 0.8rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.tour-bar { flex: 1; height: 4px; border-radius: 9px; background: rgb(255 255 255 / 0.14); overflow: hidden; }
+.tour-bar i { display: block; height: 100%; border-radius: 9px; background: #ffd600; }
+.tour-buttons { display: flex; gap: 8px; margin-top: 14px; }
+.tour-buttons button { height: 46px; font-size: 1rem; }
+.tour-buttons [data-do="next"] { flex: 1; }
+.tour-leave { display: flex; justify-content: space-between; gap: 8px; margin: 6px 0 -8px; }
+.tour-link { min-height: 44px; padding: 0 4px; font-size: 0.875rem; color: var(--muted-foreground); text-decoration: underline; text-underline-offset: 3px; }

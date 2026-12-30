@@ -9,6 +9,7 @@ Aplicativo web instalável (iPhone, Android e computador). As telas ficam no Git
 | Pasta | Conteúdo |
 | --- | --- |
 | `src/` | Telas, login e acesso aos dados (`src/lib/api.ts`) |
+| `src/tutorial/` | Tutorial guiado: `engine.ts` cuida do balão e `guides.ts` guarda os textos. Tela ou função nova ganha seus passos em `guides.ts` na mesma entrega |
 | `shared/` | Regras de treino, jejum, metas, saúde, tratamento e importação, com testes |
 | `supabase/migrations/` | Tabelas, regras de acesso e funções do banco |
 | `supabase/tests/` | Testes das regras de acesso, em um Postgres temporário |

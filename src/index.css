@@ -161,6 +161,8 @@
 
 @layer components {
   .page-container { @apply mx-auto w-full max-w-[1440px]; }
+  /* Em celular estreito, o conteúdo quebra linha em vez de alargar a página. */
+  .page-container .grid > * { min-width: 0; }
   .shadow-soft { box-shadow: var(--soft-shadow); }
   .app-header { height: calc(4rem + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); }
   .mobile-nav { padding-bottom: env(safe-area-inset-bottom); }
