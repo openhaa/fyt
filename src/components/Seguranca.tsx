@@ -25,7 +25,7 @@ export function TwoStep() {
     // Uma tentativa que ficou pela metade impediria começar de novo.
     const { data: existing } = await supabase.auth.mfa.listFactors();
     for (const factor of existing?.all ?? []) if (factor.status === "unverified") await supabase.auth.mfa.unenroll({ factorId: factor.id });
-    const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "fyt", issuer: "fyt" });
+    const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "fyt", issuer: "fyt by Ynfra.pro" });
     setBusy(false);
     if (error) { toast.error(explain(error)); return; }
     setSetup({ id: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
